@@ -1,0 +1,229 @@
+/* Honey letters.
+ *
+ * On a child's first day of learning Alef-Beis the letters are covered in honey, so that
+ * they will always be sweet to him, and sweets come down on him from above. This is that.
+ *
+ * A letter is asleep in the grass. A bee flies ahead of his finger, and wherever he goes
+ * over the letter, honey runs into it. When it is full the letter wakes up, she says who
+ * it is, and it rains sweets, which he catches in a bowl.
+ *
+ * Going over a letter with a finger teaches its shape. It asks for no care: a finger beside
+ * the letter fills the nearest part of it, dabs work as well as lines, and nothing is ever
+ * wrong. The bee starts at the top on the right, where the writing starts, and always waits
+ * at the nearest empty place.
+ */
+import * as V from "./voice.js";
+import * as S from "./sfx.js";
+import * as L from "./learn.js";
+import { friend, jiggle, picture, wordFor, GLYPH, lineOf, font } from "./art.js";
+import { tell } from "./tell.js";
+import { real, stageNow } from "./stage.js";
+import { apiary } from "./glade.js";
+
+const FULL_AT = .86,          /* the last few drops run in by themselves */
+      REACH = 17,             /* how far beside the letter still counts, in letter units */
+      ROUND = 3,              /* letters before the last big shower */
+      HUES = [205, 328, 145, 268, 4];      /* never gold: the honey has to show */
+export const SWEETS = ["#ef4f6b", "#3d9fe0", "#49b85c", "#a45fe0", "#ff8a2a", "#ffc928"];
+
+const BEE = `<svg viewBox="0 0 100 80"><g fill="#fff" stroke="#9fc3d6" stroke-width="2" opacity=".9"><ellipse cx="44" cy="20" rx="13" ry="20" transform="rotate(-18 44 20)"/><ellipse cx="62" cy="20" rx="13" ry="20" transform="rotate(18 62 20)"/></g><ellipse cx="50" cy="50" rx="34" ry="24" fill="#ffc928"/><path d="M36 28q-6 22 0 44M52 26q-6 24 0 48" stroke="#4a3420" stroke-width="9" fill="none"/><circle cx="74" cy="44" r="5" fill="#332e27"/><path d="M70 57q7 5 12-2" stroke="#8a4a20" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
+const BOWL = `<svg viewBox="0 0 120 74"><path d="M4 8h112q-4 60-56 62Q8 68 4 8z" fill="#6cb7ea" stroke="#3f8cc4" stroke-width="4"/><rect x="0" y="2" width="120" height="12" rx="6" fill="#fff"/></svg>`;
+const sweet = c => `<svg viewBox="0 0 100 60"><path d="M30 30L4 10v40zM70 30L96 10v40z" fill="${c}" opacity=".75"/><circle cx="50" cy="30" r="25" fill="${c}"/><ellipse cx="42" cy="21" rx="8" ry="6" fill="#fff" opacity=".7"/></svg>`;
+
+export function makeHoney(app){
+  const world = app.$("#honey");
+  world.innerHTML = `<div class="spot"></div><i class="bowl">${BOWL}</i><i class="bee">${BEE}</i>`;
+  const spot = world.querySelector(".spot"), bee = world.querySelector(".bee"), bowl = world.querySelector(".bowl");
+
+  let life = 0, ch = null, last = null, full = false, box = null, seen = "", hue = 0, turns = 0, round = 0;
+  let cv = null, g = null, mask = null, pts = [], left = 0, drops = 0, dirty = 0;
+  let voice = null, idle = 0, raf = 0, prev = 0, notes = 0, buzzAt = 0;
+  let sweets = [], got = 0, floor = 0, raining = false;
+  const fingers = new Map(), fly = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, face: 1 };
+
+  /* ---------- the next letter ---------- */
+  function next(){
+    const me = life, W = world.clientWidth, H = world.clientHeight, s = app.state;
+    full = false; raining = false; fingers.clear(); notes = 0; seen = W + "x" + H;
+    spot.getAnimations().forEach(a => a.cancel());
+    ch = L.pick(s.hist, s.set, s.round, last) || s.set[0]; last = ch; hue = HUES[turns++ % HUES.length];
+
+    const lying = W > H, w = Math.min(W * (lying ? .46 : .88), H * (lying ? .92 : .66) / 1.3, 560), h = w * 1.3;
+    floor = H * .93;
+    box = { x: (W - w) / 2, y: H * (lying ? .955 : .845) - h, w, h };
+    spot.className = "spot"; spot.style.cssText = `left:${box.x}px;top:${box.y}px;width:${w}px;height:${h}px`;
+    spot.innerHTML = friend(ch, hue) + "<canvas></canvas>"; spot.firstChild.classList.add("asleep");
+    cv = spot.querySelector("canvas"); g = cv.getContext("2d"); fill();
+    const start = pts.reduce((a, b) => b.x * .7 - b.y > a.x * .7 - a.y ? b : a, pts[0]);
+    fly.at = start; [fly.tx, fly.ty] = on(start); if(!prev){ fly.x = W * 1.1; fly.y = H * .2; }
+    if(!app.reduced) spot.animate([{ transform: `translateY(${-H}px) scale(.9,1.1)` }, { transform: "translateY(0) scale(1.12,.86)", offset: .62 }, { transform: "translateY(-4%) scale(.97,1.04)", offset: .82 }, { transform: "none" }], { duration: 760, easing: "ease-in" });
+    setTimeout(() => { if(me === life) S.plop(1); }, app.reduced ? 0 : 470);
+
+    voice = V.dragVoice(V.letterClip(ch), 760, 2300);
+    V.keep(700);
+    V.wait(app.reduced ? 0 : 620).then(() => V.next(() => me === life && !full, V.letterClip(ch)));
+    wait(3600);
+  }
+
+  /* ---------- the honey ---------- */
+  /* the shape honey may run in, and the places in it that count */
+  function fill(){
+    const dpr = Math.min(2, window.devicePixelRatio || 1), draw = (c, fat) => { const q = c.getContext("2d", { willReadFrequently: true }), k = c.width / GLYPH.w; q.setTransform(k, 0, 0, k, 0, 0); q.font = font(); q.textAlign = "center"; q.lineJoin = "round"; q.fillStyle = q.strokeStyle = "#f9ab1c"; if(fat){ q.lineWidth = fat; q.strokeText(ch, GLYPH.x, lineOf(ch)); } q.fillText(ch, GLYPH.x, lineOf(ch)); return q; };
+    cv.width = Math.round(box.w * dpr); cv.height = Math.round(box.h * dpr); dirty++;
+    mask = document.createElement("canvas"); mask.width = cv.width; mask.height = cv.height; draw(mask, 3.5);
+    const o = document.createElement("canvas"); o.width = GLYPH.w; o.height = GLYPH.h; const d = draw(o).getImageData(0, 0, GLYPH.w, GLYPH.h).data;
+    pts = []; for(let y = 2; y < GLYPH.h; y += 4) for(let x = 2; x < GLYPH.w; x += 4) if(d[(y * GLYPH.w + x) * 4 + 3] > 120) pts.push({ x, y, on: false });
+    left = pts.length;
+  }
+  const on = p => [box.x + p.x / GLYPH.w * box.w, box.y + p.y / GLYPH.h * box.h];
+
+  function pour(spots, r){
+    const k = cv.width / GLYPH.w; g.setTransform(k, 0, 0, k, 0, 0); g.globalCompositeOperation = "source-over"; g.fillStyle = "#f9ab1c";
+    for(const [x, y] of spots){
+      g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill();
+      for(const p of pts) if(!p.on && Math.hypot(p.x - x, p.y - y) < r){ p.on = true; left--; if(++notes % 7 === 0) S.tick(notes / 7 | 0); }
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "destination-in"; g.drawImage(mask, 0, 0); dirty++;
+  }
+  /* where he is, on the letter: a finger beside it means the nearest part of it */
+  function nearest(x, y){
+    let best = null, d = 1e9; for(const p of pts){ const e = Math.hypot(p.x - x, p.y - y); if(e < d){ d = e; best = p; } }
+    return d < 5 ? [x, y] : d < REACH ? [best.x, best.y] : null;
+  }
+  function stroke(e, f, tap){
+    const r = world.getBoundingClientRect(), X = e.clientX - r.left - world.clientLeft, Y = e.clientY - r.top - world.clientTop;
+    if(full || !box) return;
+    const x = (X - box.x) / box.w * GLYPH.w, y = (Y - box.y) / box.h * GLYPH.h, n = tap ? 1 : Math.max(1, Math.ceil(Math.hypot(x - f.x, y - f.y) / 5)), way = [];
+    for(let i = 1; i <= n; i++){ const p = tap ? nearest(x, y) : nearest(f.x + (x - f.x) * i / n, f.y + (y - f.y) * i / n); if(p) way.push(p); }
+    f.x = x; f.y = y; f.X = X; f.Y = Y;
+    if(way.length){ pour(way, tap ? 12.5 : 11); if(performance.now() - drops > 240){ drops = performance.now(); drip(way[way.length - 1]); } }
+    lead(x, y);
+    const share = 1 - left / Math.max(1, pts.length);
+    if(share > .4) spot.firstChild.classList.remove("asleep");
+    if(share >= FULL_AT) sweeten();
+  }
+  function drip(p){
+    if(app.reduced) return; const [x, y] = on({ x: p[0], y: p[1] }), e = document.createElement("i"), s = box.w * (.022 + Math.random() * .02);
+    e.className = "drip"; e.style.cssText = `width:${s}px;height:${s * 1.3}px;left:${x - s / 2}px;top:${y}px;--fall:${Math.max(30, Math.min(box.h * .3, floor - y))}px`; world.appendChild(e); setTimeout(() => e.remove(), 900);
+  }
+
+  /* ---------- the bee ---------- */
+  /* on to the nearest place with no honey in it, but far enough ahead of his finger to be followed */
+  function lead(x, y){
+    let best = null, d = 1e9;
+    for(const p of pts){ if(p.on) continue; const e = Math.hypot(p.x - x, p.y - y), c = e < 13 ? 60 - e : e; if(c < d){ d = c; best = p; } }
+    if(best) fly.at = best;
+  }
+  function step(t){
+    raf = requestAnimationFrame(step); const dt = prev ? Math.min(.05, (t - prev) / 1000) : .016; prev = t;
+    if(!box) return;
+    const W = world.clientWidth, wob = app.reduced ? 0 : 1, far = box.w * .085;
+    if(full){ const a = t / 420; fly.tx = box.x + box.w / 2 + Math.cos(a) * box.w * .38 * wob; fly.ty = box.y + box.h * .30 + Math.sin(a * 1.7) * box.h * .14 * wob; }
+    else if(fly.at){ const [x, y] = on(fly.at); fly.tx = x + Math.sin(t / 300) * 6 * wob; fly.ty = y - far * .6 + Math.sin(t / 170) * 5 * wob; }
+    const k = app.reduced ? 1 : Math.min(1, dt * 7); const dx = (fly.tx - fly.x) * k, dy = (fly.ty - fly.y) * k; fly.x += dx; fly.y += dy;
+    if(Math.abs(dx) > .6) fly.face = dx > 0 ? 1 : -1;
+    fly.lean = (fly.lean || 0) + (Math.max(-1, Math.min(1, dx / 9)) - (fly.lean || 0)) * .15;
+    const w = Math.max(54, Math.min(W * .17, box.w * .25)); bee.style.width = w + "px"; bee.style.transform = `translate(${fly.x - w / 2}px,${fly.y - w * .4}px) scaleX(${fly.face})`;
+    rain(dt);
+  }
+
+  /* ---------- full ---------- */
+  async function sweeten(){
+    const me = life, s = app.state; full = true; clearTimeout(idle); voice && voice.stop();
+    const f = spot.firstChild; f.classList.remove("asleep");
+    /* the rest runs in, from the top down */
+    const rest = pts.filter(p => !p.on).sort((a, b) => a.y - b.y); for(let i = 0; i < rest.length; i += Math.ceil(rest.length / 6)){ pour(rest.slice(i, i + Math.ceil(rest.length / 6)).map(p => [p.x, p.y]), 11); await V.wait(app.reduced ? 0 : 35); if(me !== life) return; }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.drawImage(mask, 0, 0); dirty++;
+    spot.classList.add("full"); S.sparkle(); jiggle(f, app.reduced); shower(round === ROUND - 1 ? 26 : 14);
+
+    const c = s.hist[ch] || (s.hist[ch] = L.blank()); c.seen = (c.seen | 0) + 1; c.last = s.round; L.played(s); s.round++; app.save();
+    const show = () => { if(me === life && !spot.querySelector(".pic")) spot.insertAdjacentHTML("beforeend", picture(wordFor(ch))); };
+    await V.done();
+    if(me !== life) return;
+    await V.say(V.has(["react-wow", "react-lookatthat", "react-ooh"][round % 3]));
+    if(me !== life) return;
+    /* the honey stays on it: only the letter itself is shown with its kometz, up on the picture's side */
+    await tell(f, ch, { word: s.sayWord, kometz: false, here: () => me === life, onWord: show });
+    if(!s.sayWord) show();
+    /* his to catch. When they are all in the bowl, or he has had enough of it, on we go */
+    for(const t = performance.now(); me === life && performance.now() - t < 7000 && sweets.some(x => !x.got) && (performance.now() - t < 1800 || performance.now() - (app.caughtAt || 0) < 3500);) await V.wait(120);
+    if(me !== life) return;
+    for(const x of sweets) if(!x.got) take(x, true);
+    await V.wait(520); if(me !== life) return;
+    if(++round >= ROUND){ await finale(me); if(me === life) app.roundOver("honey"); return; }
+    if(!app.reduced){ S.drop(); await spot.animate([{ transform: "none" }, { transform: "scale(1.1,.86)", offset: .25 }, { transform: `translateY(${-world.clientHeight}px) scale(.9,1.12)` }], { duration: 560, easing: "ease-in", fill: "forwards" }).finished.catch(() => {}); if(me !== life) return; }
+    next();
+  }
+  async function finale(me){
+    shower(30); S.sparkle(); for(let i = 0; i < 3; i++) setTimeout(() => { if(me === life && spot.firstChild) jiggle(spot.firstChild, app.reduced); }, i * 560);
+    await V.wait(app.reduced ? 600 : 2100);
+  }
+
+  /* ---------- sweets ---------- */
+  function shower(n){
+    raining = true; S.patter(); const W = world.clientWidth, r = Math.max(24, Math.min(W * .062, 38));
+    if(sweets.length > 40) return;
+    /* they come to lie in rows, one beside the other, and leave the bowl free */
+    const room = W - bowl.offsetWidth - W * .05, row = Math.max(4, Math.min(n, Math.floor(room / (r * 2.15)))), start = sweets.length;
+    for(let i = 0; i < n; i++){
+      const el = document.createElement("button"), at = (start + i) % row, deep = Math.floor((start + i) / row) % 3, c = Math.floor(Math.random() * SWEETS.length); el.type = "button"; el.className = "sweet"; el.setAttribute("aria-label", "A sweet"); el.innerHTML = sweet(SWEETS[c]); el.dataset.c = c; el.style.width = r * 2.4 + "px"; el.style.height = r * 2 + "px";
+      const x = { el, c, r, x: 0, to: Math.max(r, r * .4 + (((at * 3 + deep) % row) + .5 + (deep % 2 ? .28 : 0)) * room / row + (Math.random() - .5) * r * .4), deep, y: -r - Math.random() * world.clientHeight * (app.reduced ? 0 : .9), vx: (Math.random() - .5) * 16, vy: 120 + Math.random() * 160, a: Math.random() * 6, va: (Math.random() - .5) * 7, low: floor - deep * r * 1.35 + (Math.random() - .5) * r * .3, got: false };
+      x.x = Math.max(x.to, 74 + r);      /* never down past the way home: he would tap that instead */
+      if(app.reduced){ x.y = x.low; x.x = x.to; } el.sweet = x; el.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); take(x); });
+      world.appendChild(el); sweets.push(x);
+    }
+  }
+  function rain(dt){
+    const W = world.clientWidth;
+    for(const x of sweets){
+      if(x.got){ x.q = Math.min(1, x.q + dt * 2.6); const e = x.q, b = bowl.getBoundingClientRect(), o = world.getBoundingClientRect(), bx = b.left - o.left + b.width / 2, by = b.top - o.top + b.height * .2; x.x = x.x0 + (bx - x.x0) * e; x.y = x.y0 + (by - x.y0) * e - Math.sin(e * Math.PI) * world.clientHeight * .16; if(e >= 1){ x.el.remove(); x.dead = true; } }
+      else { x.vy += 900 * dt; x.x += x.vx * dt; if(x.y > 96 && x.to != null){ const d = x.to - x.x, m = 520 * dt; x.x += Math.max(-m, Math.min(m, d)); if(Math.abs(d) < 1) x.to = null; } x.y += x.vy * dt; x.a += x.va * dt; if(x.y > x.low){ x.y = x.low; x.vy *= -.42; x.vx *= .6; x.va *= .45; if(Math.abs(x.vy) < 46){ x.vy = 0; x.vx = 0; x.va = 0; } } if(x.x < x.r || x.x > W - x.r) x.vx *= -1; x.x = Math.max(x.r, Math.min(W - x.r, x.x)); }
+      x.el.style.transform = `translate(${x.x - x.r * 1.2}px,${x.y - x.r}px) rotate(${x.a}rad)`;
+    }
+    if(sweets.some(x => x.dead)) sweets = sweets.filter(x => !x.dead);
+  }
+  function take(x, quiet){
+    if(x.got) return; x.got = true; x.q = 0; x.x0 = x.x; x.y0 = x.y; got++; x.el.style.pointerEvents = "none"; if(!quiet){ app.caughtAt = performance.now(); S.caught(got); }
+    setTimeout(() => { if(bowl.firstChild) jiggle(bowl.firstChild, app.reduced); }, 380);
+  }
+
+  /* ---------- his finger ---------- */
+  world.addEventListener("pointerdown", e => {
+    if(e.target.closest("button") || !box) return;
+    e.preventDefault(); clearTimeout(idle); try { world.setPointerCapture(e.pointerId); } catch {}
+    const f = { x: 0, y: 0, leads: !fingers.size };
+    if(full){ jiggle(spot.firstChild, app.reduced); V.reactIfQuiet("tickle"); return; }
+    if(f.leads && voice) voice.start(e.clientX, e.clientY);
+    fingers.set(e.pointerId, f); stroke(e, f, true);
+    if(performance.now() - buzzAt > 1600){ buzzAt = performance.now(); S.buzz(); }
+  });
+  world.addEventListener("pointermove", e => { const f = fingers.get(e.pointerId); if(!f) return; if(!full && f.leads && voice) voice.move(e.clientX, e.clientY); stroke(e, f, false); });
+  const up = e => { if(!fingers.delete(e.pointerId) || fingers.size) return; voice && voice.stop(); if(!full) wait(4500); };
+  world.addEventListener("pointerup", up); world.addEventListener("pointercancel", up);
+
+  /* He waits: the bee goes along a little of the letter, and leaves honey behind it */
+  let shows = 0;
+  function wait(ms){
+    clearTimeout(idle); const me = life;
+    idle = setTimeout(async () => {
+      if(me !== life || full || document.hidden || fingers.size) return; if(++shows > 5) return;
+      S.buzz(); jiggle(spot.firstChild, app.reduced);
+      let p = fly.at; for(let i = 0; i < 7 && p && me === life && !full && !fingers.size; i++){ pour([[p.x, p.y]], 10); lead(p.x, p.y); p = fly.at; await V.wait(150); }
+      if(me === life && !full && !fingers.size){ if(shows % 2) V.next(() => me === life && !full, V.letterClip(ch)); wait(7000); }
+    }, ms);
+  }
+
+  let rt = 0;
+  window.addEventListener("resize", () => { if(app.current !== "honey") return; clearTimeout(rt); rt = setTimeout(() => { if(app.current === "honey" && seen !== world.clientWidth + "x" + world.clientHeight){ life++; clear(); last = null; next(); } }, 250); });
+  function clear(){ for(const x of sweets) x.el.remove(); sweets = []; world.querySelectorAll(".drip").forEach(e => e.remove()); }
+
+  let sent = -1, was = null, skin = null;
+  const solid = apiary(world, { honey(c){ if(c !== was || sent !== dirty){ was = c; sent = dirty; skin = stageNow().honeyFrom(c); } return skin; }, got: () => got, sweets: () => sweets, bee: fly });
+  let down = () => {};
+  return {
+    enter(){ life++; round = 0; got = 0; shows = 0; last = null; prev = 0; app.show("honey"); next(); cancelAnimationFrame(raf); raf = requestAnimationFrame(step); down(); down = real(app, "honey", world, solid); },
+    freeze(){ V.hush(); fingers.clear(); clearTimeout(idle); },
+    thaw(){ prev = 0; if(!full) wait(2400); },
+    leave(){ down(); life++; cancelAnimationFrame(raf); clearTimeout(idle); fingers.clear(); voice && voice.stop(); V.hush(); clear(); spot.innerHTML = ""; box = null; }
+  };
+}
