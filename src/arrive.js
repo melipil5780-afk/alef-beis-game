@@ -96,7 +96,7 @@ export function makeArrive(app){
       left = false;
       const away = () => { left = left || document.hidden; };
       document.addEventListener("visibilitychange", away);
-      await tell(him.firstChild, ch, { here: () => me === life, onWord: () => { if(pic && !world.querySelector(".pic")) world.insertAdjacentHTML("beforeend", pic); } });
+      await tell(him.firstChild, ch, { reduced: app.reduced, here: () => me === life, onWord: () => { if(pic && !world.querySelector(".pic")) world.insertAdjacentHTML("beforeend", pic); } });
       document.removeEventListener("visibilitychange", away);
       if(!await back()) return;
     } while(left);                 /* he missed some of it, so he hears it again */

@@ -81,6 +81,7 @@ export function friend(ch, hue = anyHue(), suit = null){
     ${suit ? `<g class="suit">${suit.under}</g>` : ""}
     <text ${letter}
       fill="hsl(${hue} 74% 47%)" stroke="#fff" stroke-width="7" stroke-linejoin="round" paint-order="stroke">${ch}</text>
+    ${ch.endsWith(KOMETZ) ? `<text class="bare" ${letter} fill="hsl(${hue} 74% 47%)">${bare(ch)}</text>` : ""}
     ${suit ? `<clipPath id="${id}"><text ${letter}>${ch}</text></clipPath><g class="suit"><g clip-path="url(#${id})">${suit.paint}</g>${suit.over}</g>` : ""}
     <g class="eyes">${eye(e - 12.5)}${eye(e + 12.5)}</g>
     <path class="shut" d="M${e - 21} ${up}q8.500 8 17 0M${e + 4} ${up}q8.500 8 17 0" fill="none" stroke="#332e27" stroke-width="4" stroke-linecap="round"/></svg>`;

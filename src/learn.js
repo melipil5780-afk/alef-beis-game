@@ -121,6 +121,14 @@ export function bySound(s, c){
   const { box, right, wrong } = card(s.hist, c);
   return vowels(s, c) && box >= SOUND && (box < APART || (right + wrong) % 2 === 1);
 }
+/* And before that he hears it. From the very first time he finds a letter she also reads it to
+   him with its kometz, every other time, taking turns with its word. Only to listen to: she
+   doesn't ask for it that way until SOUND. In Hebrew a letter together with its vowel is the
+   piece that children take hold of soonest (Share and Blum, 2005; Levin and others, 2006, where
+   children taught the names came out with "bo" and not "b"), and it is how Alef-Beis is taught.
+   Until 24 December 2026 the first four letters, which come without a parcel, were only ever
+   named in three of the four games. Call it once his answer has been counted. */
+export const hears = (s, c) => { const { box, seen } = card(s.hist, c); return vowels(s, c) && box < SOUND && seen % 2 === 1; };
 /* The letters to put next to it: at most choices() of them in all. Ones that read the same
    with a kometz (tes and tof) are never up together when she asks that way. Before he is ready
    to tell lookalikes apart those keep away, and so do names that sound alike (beis, veis).
@@ -374,6 +382,15 @@ export function plan(s){
     ". It comes when one of those can be found by ear, or after " + late + ".";
   const left = every(s) - s.since;
   return it + " comes after " + days(left) + (left > 1 ? ", or sooner with a lot of play." : ".");
+}
+
+/* Something to do together with the letter he is busy with, away from the screen. Hearing it is
+   the game's part. Saying it himself, to somebody who answers, is what a game can't give him. */
+export function together(s){
+  const c = learning(s.hist, s.set).pop() || s.set[s.set.length - 1]; if(!c) return "";
+  const look = `Right now: ${spell(c)}. `;
+  return look + (ENDS.includes(c) ? "Find it together in a siddur or a Chumash. It only ever comes at the end of a word."
+    : `Find it together in a siddur or a Chumash. Then teach it out loud: say \u201CKometz ${nameOf(c)}\u201D and how they read together, and let your child say it back to you.`);
 }
 
 /* How he is doing, and what the game is doing about it. Only a grown-up sees this. */

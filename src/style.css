@@ -454,6 +454,13 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
 @keyframes dance{0%,100%{transform:rotate(-7deg)}25%{transform:translateY(-7%) scale(.97,1.05)}50%{transform:rotate(7deg)}75%{transform:translateY(-7%) scale(.97,1.05)}}
 .spot .pic{position:absolute;right:-4%;top:-16%;font-size:clamp(76px,25vmin,160px);animation:popin .45s cubic-bezier(.3,1.7,.5,1)}
 @media (min-aspect-ratio:1/1){.spot .pic{right:auto;left:102%;top:12%}}
+.spot .twin{position:absolute;right:-9%;top:-29%;width:clamp(96px,35vmin,230px);aspect-ratio:100/130;animation:popin .45s cubic-bezier(.3,1.7,.5,1)}
+.spot.full .twin .friend{opacity:1;animation:none}
+@media (min-aspect-ratio:1/1){.spot .twin{right:auto;left:102%;top:4%}}
+/* "Kometz ... Beis ... bo": what she isn't saying just now is pale (tell.js). The 3D ones do the same in stage.js */
+.friend .bare{fill-opacity:0}
+.friend[data-lit=mark] .bare{fill-opacity:1;fill:#eae4d8}
+.friend[data-lit=letter] .bare{fill-opacity:1}.friend[data-lit=letter] text:not(.bare){fill:#eae4d8}
 @keyframes popin{from{transform:scale(0) rotate(-40deg)}}
 .world>.bee{left:0;top:0;z-index:5}.bee svg,.bowl svg,.sweet svg,.nek svg{display:block;width:100%;height:auto;overflow:visible}
 .world>.bowl{z-index:2;right:3%;bottom:1.5%;width:clamp(86px,26vmin,170px)}
@@ -486,6 +493,7 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
 /* a little one: its big one stands beside the parcel, and there is room for both */
 #arrive.two{--p:min(43vw,34vh,280px)}#arrive.two .parcel,#arrive.two .newcomer{left:66%}#arrive.two .newcomer{bottom:calc(7% + var(--p)*.6)}#arrive.two .newcomer.tail{bottom:calc(7% + var(--p)*.55)}
 #arrive .mum{position:absolute;left:calc(66% - var(--p)*1.47);bottom:7%;width:calc(var(--p)*1.05);z-index:1}
+#arrive .newcomer:has(.bare){translate:0 -9%}      /* up out of the paper, or its kometz can't be seen */
 #arrive .pic{position:absolute;z-index:4;right:7%;top:9%;font-size:calc(var(--p)*.46);animation:popin .55s cubic-bezier(.3,1.7,.5,1)}
 @media (min-aspect-ratio:1/1){#arrive{--p:min(30vw,42vh,320px)}#arrive.two{--p:min(26vw,42vh,300px)}#arrive.two .parcel,#arrive.two .newcomer{left:56%}#arrive .mum{left:calc(56% - var(--p)*1.62)}#arrive .pic{right:auto;left:calc(50% + var(--p)*.72);top:22%}}
 

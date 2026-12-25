@@ -73,6 +73,8 @@ export function apiary(world, it){
       /* the letter, with whatever honey is on it */
       if(svg){ const r = st.rect(svg), z = Math.max(2, zAt(spot.offsetTop + spot.offsetHeight * .955)); st.friend(svg, z, { on: G - 3, honey: 1, mud: cv && it.honey(cv), thick: 13 }); 
         if(spot.classList.contains("full") && !st.calm) for(let i = 0; i < 10; i++){ const a = st.t * .7 + i * .628; st.puff(st.wx(r.cx + Math.cos(a) * r.w * .60, z - 4), st.wy(r.cy + Math.sin(a * 1.3) * r.h * .42, z - 4), z - 4, r.w * (.030 + .018 * Math.sin(st.t * 4 + i * 2)), [1, .93, .55], .95, 3); } }
+      /* the one that wears the kometz while she reads it */
+      { const t = world.querySelector(".twin .friend"); if(t){ const r = st.rect(t); st.puff(st.wx(r.cx, -16), st.wy(r.cy, -16), -16, r.w * .95, [1, .97, .80], .95, 3); st.friend(t, -20, { thick: 12 }); } }
       for(const e of world.querySelectorAll(".drip")){ const r = st.rect(e); st.puff(r.cx, r.cy, .5, r.w * .62, HONEY, .95, 2, 1.5); }
       /* his bowl, and what is in it */
       { const z = 6, k = st.k(z), s = bowl.w * .90 * k, X = st.wx(bowl.cx, z), Y = st.wy(bowl.b, z), n = Math.min(26, it.got()); st.touch(X, G - 3, Math.max(4, zAt(Math.min(H * 1.02, bowl.b))), s * .55, .4); const r = dice(7);

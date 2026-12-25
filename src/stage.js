@@ -15,6 +15,7 @@
  * him, because a letter turned round is a different letter.
  */
 import { lineOf, font, GLYPH } from "./art.js";
+import { bare } from "./letters.js";
 
 
 const LOOK = `#version 300 es
@@ -223,7 +224,7 @@ void main(){
 const FACE_F = LOOK + LIGHT + PARTS + `
 out vec4 o;
 uniform sampler2D uUnder, uPaint, uOver, uMud;
-uniform vec3 uCol; uniform vec2 uLean, uGaze; uniform float uLid, uShut, uA, uMuddy, uPlain, uPxU, uThick, uWarm, uRim, uFree;
+uniform vec3 uCol; uniform vec2 uLean, uGaze; uniform float uLid, uShut, uA, uMuddy, uPlain, uPxU, uThick, uWarm, uRim, uFree; uniform sampler2D uBare; uniform vec2 uPale;      /* how pale the letter is just now, and how pale its kometz: tell.js */
 vec3 L3; float sh;
 vec3 lit(vec3 c, vec3 n, float gloss){
   float d = max(dot(n, L3) * .85 + .15, 0.);
@@ -291,6 +292,7 @@ void main(){
     float r0 = 1. - smoothstep(-uRim, -uRim * .35, d);
     over(acc, lit(vec3(.96, .95, .92), normalize(vec3(-g * r0 * 1.1, 1.)), .25), smoothstep(-uRim - uPxU, -uRim + uPxU, d) * step(.1, uRim));
     if(uDress > .01) base = mix(base, lin(texture(uPaint, tc(u)).rgb), uDress);
+    if(uPale.x + uPale.y > .004) base = mix(base, vec3(.80, .77, .70), .88 * (texture(uBare, tc(u)).r > d - .4 ? uPale.x : uPale.y));
     float puff = 1. - smoothstep(0., 7.5, d);
     vec3 n = normalize(vec3(-g * puff * puff * 1.55, 1.));
     float cell = 0.; vec2 dip = vec2(0.);
@@ -516,6 +518,11 @@ export function people(gl, program){
     }
     return glyphs.get(ch);
   }
+  /* the same letter in the same place, with its kometz left out: what is there and not here is the kometz */
+  function without(ch){
+    const key = ch + "-"; if(!glyphs.has(key)){ const [c, g] = paper(DOTS); g.font = font(); g.textAlign = "center"; g.fillText(bare(ch), 50, lineOf(ch)); glyphs.set(key, field(c)); }
+    return glyphs.get(key);
+  }
   /* a drawing, once the browser has read it. Until then there is nothing to show */
   const drawings = new Map();
   function drawing(id, svg, box = "-30 0 160 140"){
@@ -567,6 +574,8 @@ export function people(gl, program){
     memo.shut = move ? clamp(memo.shut + (svg.classList.contains("asleep") ? 1 : -1) * dt * 5, 0, 1) : +svg.classList.contains("asleep");
     let gaze = o.gaze;
     if(!gaze && touched && touched.left > 0){ const dx = touched.x - r.cx, dy = touched.y - r.y - r.h * .3, l = Math.max(60, Math.hypot(dx, dy)); gaze = [dx / l, dy / l]; }
+    const says = svg.dataset.lit, pale = memo.pale || (memo.pale = [0, 0]), to = says === "mark" ? [1, 0] : says === "letter" ? [0, 1] : [0, 0]; for(const i of [0, 1]) pale[i] = move ? clamp(pale[i] + Math.sign(to[i] - pale[i]) * Math.min(Math.abs(to[i] - pale[i]), dt * 9), 0, 1) : to[i];
+    if(says && !memo.bare && memo.ch !== bare(memo.ch)) memo.bare = without(memo.ch);
     const g = memo.gaze; gaze = gaze || [Math.sin(t * .4 + memo.beat) * .25, 0]; const q = dt ? Math.min(1, dt * 9) : 1; g[0] += (gaze[0] - g[0]) * q; g[1] += (gaze[1] - g[1]) * q;
     const b = (t + memo.beat) % 4.6;
     return { ...memo, X, Y, kx, ky, z, a: o.a == null ? 1 : o.a, lid: b < .16 && !calm ? Math.sin(b / .16 * 3.14) : 0, gaze: g, mud: o.mud, muddy: o.fade == null ? 1 : o.fade, eyes: 1 - (memo.faced && memo.dress > .5 ? 1 : 0),
@@ -575,13 +584,14 @@ export function people(gl, program){
   /* a picture, standing up; x, y is its middle */
   const pictured = (d, x, y, z, unit, plain = true, a = 1) => d && d.pic && d.dist ? { under: d, X: x - 50 * unit, Y: y - 74 * unit, kx: unit, ky: unit, z, a, col: [1, 1, 1], eyes: 0, feet: false, dress: 1, shut: 0, lid: 0, gaze: [0, 0], eye: 50, warm: 1, thick: 4, plain } : null;
   const tex = (n, texture_) => { gl.activeTexture(gl.TEXTURE0 + n); gl.bindTexture(T, texture_ || none); };
-  const UNITS = { uGlyph: 1, uUnderD: 2, uOverD: 3, uUnder: 4, uPaint: 5, uOver: 6, uMud: 7 };
+  const UNITS = { uGlyph: 1, uUnderD: 2, uOverD: 3, uUnder: 4, uPaint: 5, uOver: 6, uMud: 7, uBare: 9 };
   function draw(f, q, casting, see){
     const u = f.under && f.under.dist, o = f.over && f.over.dist, paint = f.paint && f.paint.pic, dress = f.dress * (f.glyph && !paint ? 0 : 1);
     q("uAt", f.X, f.Y, f.kx, f.ky); q("uZ", f.z); q("uAll", ...ALL); q("uHas", f.glyph ? 1 : 0, u ? 1 : 0, o ? 1 : 0, f.feet ? 1 : 0);
     q("uEyes", f.eyes); q("uEyeX", f.eye); q("uEyeY", f.eyeY || 40); q("uDress", dress);
     tex(1, f.glyph); tex(2, u); tex(3, o);
     if(!casting){
+      tex(9, f.bare); q("uPale", ...(f.bare ? f.pale : [0, 0]));
       tex(4, u && f.under.pic); tex(5, paint); tex(6, o && f.over.pic); tex(7, f.mud);
       const c = f.col.map(v => Math.pow(v, 2.2)), cxw = f.X + 50 * f.kx, cyw = f.Y + 80 * f.ky, z = see.F + f.z;
       q("uCol", ...c); q("uGaze", ...f.gaze); q("uLid", f.lid); q("uShut", f.shut); q("uA", f.a); q("uMuddy", f.mud ? f.muddy : 0); q("uPlain", f.plain ? 1 : 0); q("uWarm", f.warm); q("uThick", f.thick); q("uFree", f.free || 0); q("uRim", f.rim == null ? 3.5 : f.rim);

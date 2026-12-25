@@ -14,6 +14,7 @@ import * as S from "./sfx.js";
 import * as L from "./learn.js";
 import { makeAsk } from "./ask.js";
 import { friend, jiggle, picture, wordFor, point, HUES } from "./art.js";
+import { follow } from "./tell.js";
 import { real } from "./stage.js";
 import { launchpad } from "./glade.js";
 
@@ -111,7 +112,7 @@ export function makeBlast(app){
     point(p.el.firstChild, p.ch, true); p.el.classList.add("lit"); S.clunk(); S.sparkle(); p.t0 = performance.now(); jiggle(p.el.firstChild, app.reduced);
     /* it lifts off its pad and trembles there, on its flames, while she reads it */
     const ready_ = app.reduced ? null : p.el.animate([{ transform: "none" }, { transform: "translateY(-9%) rotate(-3deg)", offset: .35 }, { transform: "translateY(-7%) rotate(3deg)", offset: .5 }, { transform: "translateY(-11%) rotate(-3deg)", offset: .65 }, { transform: "translateY(-9%) rotate(3deg)", offset: .8 }, { transform: "translateY(-12%) rotate(0deg)" }], { duration: 1500, delay: 260, easing: "ease-in-out", fill: "both" });
-    const told = V.say(V.kometzClip(p.ch) || V.letterClip(p.ch));
+    const told = V.say(() => { follow(p.el.firstChild, p.ch, { reduced: app.reduced }); }, V.kometzClip(p.ch) || V.letterClip(p.ch));
     await Promise.all([told, V.wait(app.reduced ? 300 : 900)]); if(!here()) return;
 
     /* and away. We go up with it */

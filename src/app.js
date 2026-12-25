@@ -91,7 +91,7 @@ function path(){
   if(dark) return sleep(p, letters, came);
   /* he may still be tapping away at the game he was in: he sees where he is before a tap chooses for him */
   const ride = came && came.walk && split && !app.reduced, past = P.passed(p), took = !ride ? 0 : app.state.flat ? 1.4 : rideFor(past.length);
-  openFrom = ride ? performance.now() + took * 1000 - 350 : 0; settleBy = openFrom && openFrom + 1600;
+  openFrom = came && came.walk ? performance.now() + (ride ? took * 1000 - 350 : 700) : 0; settleBy = openFrom && openFrom + 1600;      /* with no ride (all four places, or less movement) too */
   /* the newest letter he has walks with him, and the others are at home in the places */
   const with_ = letters[letters.length - 1]; if(split){ pal.innerHTML = CART + friend(with_, HUES[letters.length % HUES.length]); pal.classList.toggle("ride", !!(came && came.walk) && !app.reduced); }
   const rest = letters.filter(c => c !== with_), at = p.step * 2 % Math.max(1, rest.length), others = all ? letters : rest.length ? [...rest.slice(at), ...rest.slice(0, at)] : letters;
@@ -309,7 +309,7 @@ function drawLetters(){
 /* What he is on with every letter, hardest thing first, and what comes next. */
 function refreshProgress(){
   const s = app.state, next = L.upcoming(s);
-  $("#report").textContent = L.report(s);
+  $("#report").textContent = L.report(s); $("#together").textContent = L.together(s);
   const chips = cs => cs.map(c => `<i>${c}</i>`).join("");
   $("#ladder").innerHTML = L.LEVELS.map((l, i) => {
     if(!s.sounds && l.from === L.SOUND) return "";

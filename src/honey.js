@@ -17,6 +17,7 @@ import * as S from "./sfx.js";
 import * as L from "./learn.js";
 import { friend, jiggle, picture, wordFor, GLYPH, lineOf, font } from "./art.js";
 import { tell } from "./tell.js";
+import { KOMETZ } from "./letters.js";
 import { real, stageNow } from "./stage.js";
 import { apiary } from "./glade.js";
 
@@ -134,19 +135,23 @@ export function makeHoney(app){
     /* the rest runs in, from the top down */
     const rest = pts.filter(p => !p.on).sort((a, b) => a.y - b.y); for(let i = 0; i < rest.length; i += Math.ceil(rest.length / 6)){ pour(rest.slice(i, i + Math.ceil(rest.length / 6)).map(p => [p.x, p.y]), 11); await V.wait(app.reduced ? 0 : 35); if(me !== life) return; }
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.drawImage(mask, 0, 0); dirty++;
-    spot.classList.add("full"); S.sparkle(); jiggle(f, app.reduced); shower(round === ROUND - 1 ? 26 : 14);
+    spot.classList.add("full"); S.sparkle(); jiggle(f, app.reduced);
 
     const c = s.hist[ch] || (s.hist[ch] = L.blank()); c.seen = (c.seen | 0) + 1; c.last = s.round; L.played(s); s.round++; app.save();
     const show = () => { if(me === life && !spot.querySelector(".pic")) spot.insertAdjacentHTML("beforeend", picture(wordFor(ch))); };
     await V.done();
     if(me !== life) return;
-    await V.say(V.has(["react-wow", "react-lookatthat", "react-ooh"][round % 3]));
-    if(me !== life) return;
-    /* the honey stays on it: only the letter itself is shown with its kometz, up on the picture's side */
-    await tell(f, ch, { word: s.sayWord, kometz: false, here: () => me === life, onWord: show });
-    if(!s.sayWord) show();
+    /* its word this time, or how it reads with its kometz. The honey stays on it, so the one with
+       the kometz is another just like it, up where the picture goes */
+    const reads = L.hears(s, ch), twin = () => { const e = document.createElement("i"); e.className = "twin"; e.innerHTML = friend(ch + KOMETZ, hue); spot.appendChild(e); return e.firstChild; };
+    await tell(f, ch, { word: s.sayWord && !reads, kometz: reads, reduced: app.reduced, here: () => me === life, onWord: show, onRead: twin });
+    if(me !== life) return; if(!s.sayWord && !reads) show();
+    /* and only now the sweets. They used to come down while she was still telling him who it is,
+       and an extra that pulls his eyes away just then takes from the learning (Hirsh-Pasek and
+       others, 2015). This way they are what comes of it. */
+    shower(round === ROUND - 1 ? 26 : 14); V.say(V.has(["react-wow", "react-lookatthat", "react-ooh"][round % 3]));
     /* his to catch. When they are all in the bowl, or he has had enough of it, on we go */
-    for(const t = performance.now(); me === life && performance.now() - t < 7000 && sweets.some(x => !x.got) && (performance.now() - t < 1800 || performance.now() - (app.caughtAt || 0) < 3500);) await V.wait(120);
+    for(const t = performance.now(); me === life && performance.now() - t < 8000 && sweets.some(x => !x.got) && (performance.now() - t < 4200 || performance.now() - (app.caughtAt || 0) < 3500);) await V.wait(120);
     if(me !== life) return;
     for(const x of sweets) if(!x.got) take(x, true);
     await V.wait(520); if(me !== life) return;
@@ -170,6 +175,7 @@ export function makeHoney(app){
       const x = { el, c, r, x: 0, to: Math.max(r, r * .4 + (((at * 3 + deep) % row) + .5 + (deep % 2 ? .28 : 0)) * room / row + (Math.random() - .5) * r * .4), deep, y: -r - Math.random() * world.clientHeight * (app.reduced ? 0 : .9), vx: (Math.random() - .5) * 16, vy: 120 + Math.random() * 160, a: Math.random() * 6, va: (Math.random() - .5) * 7, low: floor - deep * r * 1.35 + (Math.random() - .5) * r * .3, got: false };
       x.x = Math.max(x.to, 74 + r);      /* never down past the way home: he would tap that instead */
       if(app.reduced){ x.y = x.low; x.x = x.to; } el.sweet = x; el.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); take(x); });
+      el.style.transform = `translate(${x.x - x.r * 1.2}px,${x.y - x.r}px)`;      /* or it is in the corner, on the way home, until it first moves */
       world.appendChild(el); sweets.push(x);
     }
   }

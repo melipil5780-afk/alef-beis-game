@@ -76,6 +76,8 @@ for(const e of ["touchend", "click", "keydown"])
   document.addEventListener(e, unlock, { capture: true, passive: true });
 
 export function isBusy(){ return busy; }
+/* How far she is into this recording, in seconds. Null when it is not what is sounding. */
+export const into = name => playing && playing.name === name ? playing.at() : null;
 /* Is any sound of hers coming out at this moment? */
 export const talking = () => busy || !!playing;
 /* May what he touches be answered at once? Yes if she is quiet, or only at "Where is the...".
@@ -121,7 +123,7 @@ export function play(name){
     stopClip();
     if(document.hidden) return res();            /* never from a hidden tab */
     let t = 0, over = false, halt = () => {};
-    const me = { name, stop(){ if(over) return; over = true; clearTimeout(t); halt(); if(playing === me) playing = null; res(); }, end(){ if(!over) ended = { name, at: performance.now() }; me.stop(); } };
+    const me = { name, at: () => 0, stop(){ if(over) return; over = true; clearTimeout(t); halt(); if(playing === me) playing = null; res(); }, end(){ if(!over) ended = { name, at: performance.now() }; me.stop(); } };
     playing = me;
 
     const c = context(), buf = decoded.get(name);
@@ -134,6 +136,7 @@ export function play(name){
       halt = () => { try { const now = c.currentTime;
         g.gain.setValueAtTime(gain, now); g.gain.linearRampToValueAtTime(0, now + .02); src.stop(now + .03); } catch {} };
       src.start(0, from, to - from);
+      const t0 = c.currentTime; me.at = () => from + c.currentTime - t0;
       t = setTimeout(me.stop, (to - from) * 1000 + 700);
     };
     if(c && buf && c.state === "running") return go();
@@ -147,6 +150,7 @@ export function play(name){
     a.onended = me.end;
     halt = () => { a.onended = null; try { a.pause(); a.currentTime = 0; } catch {} };
     try { a.currentTime = 0; } catch {}
+    me.at = () => a.currentTime;
     const p = a.play();
     if(p && p.catch) p.catch(me.stop);
     t = setTimeout(me.stop, 9000);
@@ -250,8 +254,12 @@ export const wordLines = (c, english) => { const w = wordClip(c); return w ? [w,
 
 /* Found, in every game: what it is called, then its word, and then how well that went.
    `onName` and `onWord` are for the eyes: the letter hops as she names it, and its picture
-   comes on the word itself. */
-export const found = (c, kometz, cheer, words, onName = () => {}, onWord = () => {}) => say(onName, ...called(c, kometz), words && onWord, ...(words || []), cheer);
+   comes on the word itself. `onRead`, when he is to hear it read with its kometz as well: that
+   comes straight after the name, in place of the word. */
+export const found = (c, kometz, cheer, words, onName = () => {}, onWord = () => {}, onRead = null) => {
+  const read = onRead && kometzClip(c);
+  return say(onName, ...called(c, kometz), ...(read ? [onRead, read] : words ? [onWord, ...words] : []), cheer);
+};
 
 /* Sound tied to the finger.
  * Endless Alphabet's one great idea: while the child is moving the letter, the

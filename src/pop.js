@@ -27,7 +27,8 @@ import * as L from "./learn.js";
 import { makeAsk } from "./ask.js";
 import { makeFish } from "./fish.js";
 import { makeDeep } from "./deep.js";
-import { listening, wordFor, friend, jiggle, picture, suitFor, point } from "./art.js";
+import { listening, wordFor, friend, jiggle, picture, suitFor } from "./art.js";
+import { follow } from "./tell.js";
 
 /* Soap-bubble colours: sunshine, coral, mint, lavender, sky, peach, blossom. */
 const HUES = [48, 8, 152, 272, 199, 27, 330];
@@ -508,7 +509,8 @@ export function makePop(app){
     ], { duration: 620, easing: "cubic-bezier(.2,.8,.3,1)" });
     let gone = null;
     return {
-      name(){ if(bySaid) point(f, ch, true); jiggle(f, app.reduced); },      /* with its kometz, when that is how she says it */
+      name(){ if(bySaid) follow(f, ch, { reduced: app.reduced }); jiggle(f, app.reduced); },      /* with its kometz, when that is how she says it */
+      read(){ follow(f, ch, { reduced: app.reduced }); },
       word(){ if(suit) f.classList.add("dressed"); else el.insertAdjacentHTML("beforeend", picture(wordFor(ch))); },
       /* into the row. Resolves when it has landed */
       away(){
@@ -593,7 +595,7 @@ export function makePop(app){
     clearTimeout(askT);
     const me = life;
     Promise.all([
-      V.found(b.ch, sound, V.cheer(app.state.praise, q.how, q.need()), app.state.sayWord ? V.wordLines(b.ch, L.card(app.state.hist, b.ch).box < L.APART) : null, it.name, it.word),
+      V.found(b.ch, sound, V.cheer(app.state.praise, q.how, q.need()), app.state.sayWord ? V.wordLines(b.ch, L.card(app.state.hist, b.ch).box < L.APART) : null, it.name, it.word, !sound && L.hears(app.state, b.ch) && it.read),
       V.wait(app.reduced ? 0 : 1300)
     ]).then(async () => {
       if(me !== life) return;

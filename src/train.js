@@ -28,6 +28,7 @@ import * as S from "./sfx.js";
 import * as L from "./learn.js";
 import { makeAsk } from "./ask.js";
 import { friend, jiggle, picture, suitFor, wordFor, HUES } from "./art.js";
+import { follow } from "./tell.js";
 import { real } from "./stage.js";
 import { railway } from "./rail.js";
 
@@ -259,10 +260,12 @@ export function makeTrain(app){
     for(const w of wagons) w.el.classList.remove("wanted");
     S.drop(); S.sparkle();
     const lastOne = crowd.every(x => x.gone);
-    const w = wagons.find(x => x.ch === f.ch && !x.taken); let due = false;        /* due: she is at its word, and it is still in the air */
+    const w = wagons.find(x => x.ch === f.ch && !x.taken); let due = false, reads = false;        /* due: she is at its word, and it is still in the air. reads: she is reading it with its kometz */
+    const read = () => follow(w.seat.firstChild, f.ch, { off: true, reduced: app.reduced });
     w.taken = true;
     const spoken = V.found(f.ch, asked, real ? V.cheer(s.praise, q.how, q.need()) : null, s.sayWord ? V.wordLines(f.ch, L.card(s.hist, f.ch).box < L.APART) : null,
-      () => { if(w.full) jiggle(w.seat.firstChild, app.reduced); }, () => { due = true; if(w.full) showWord(w); });          /* the rest sparkle: praise every time would only hold him up, and the last one was no choice at all */
+      () => { if(w.full) jiggle(w.seat.firstChild, app.reduced); }, () => { due = true; if(w.full) showWord(w); },
+      !asked && L.hears(s, f.ch) && (() => { reads = true; if(w.full) read(); }));          /* the rest sparkle: praise every time would only hold him up, and the last one was no choice at all */
     nudgeLater();
 
     await hop(f.el, w.seat);
@@ -271,6 +274,7 @@ export function makeTrain(app){
     w.seat.innerHTML = friend(f.ch, f.hue, suitFor(f.ch));
     w.full = true;
     if(due) showWord(w);
+    if(reads) read();
     S.clunk();
     jiggle(w.el, app.reduced);
     if(lastOne){ await spoken; if(me === life) ready(); }
