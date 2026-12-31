@@ -7,7 +7,9 @@ No ads, nothing to buy, and no way to lose.
 
 There are three versions in it:
 
-- **Ages 3 to 4:** four little games along a path. One letter at a time, then one nekudah at a time.
+- **Ages 3 to 4:** four little games along a path. Honey on the letters, as on the first day of cheder. Bubbles
+  outside 770. Letters that go up from an open siddur. And a Mitzvah Tank that brings a mitzvah to somebody's home,
+  taking turns with a Mitzvah Train on its way to the Beis Hamikdash. One letter at a time, then one nekudah at a time.
 - **Ages 5 to 6:** a Mitzvah Tank and a town. Read the letter with its nekudah, find the right house, and
   its window lights up.
 - **Learning it late:** short lessons in words, and a chart of every letter with every nekudah.

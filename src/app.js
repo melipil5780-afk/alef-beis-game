@@ -7,7 +7,7 @@ import { makePop }    from "./pop.js";
 import { makeTrain }  from "./train.js";
 import { makeHoney }  from "./honey.js";
 import { makeBlast }  from "./blast.js";
-import { friend, jiggle, sign, HUES } from "./art.js";
+import { friend, jiggle, sign, word, HUES } from "./art.js";
 import { idOf, withNek } from "./letters.js";
 import { makeDeep }   from "./deep.js";
 import { makeStage, real } from "./stage.js";
@@ -21,6 +21,7 @@ import { makeTank }   from "./tank.js";
 import { makeTown }   from "./town.js";
 import { makeLate }   from "./late.js";
 import { chart }      from "./chart.js";
+import { byRail }     from "./deeds.js";
 
 const $ = sel => document.querySelector(sel);
 /* Who is playing. Three games in one, each with its own progress: `small` for three and four, the meadow; `big` for
@@ -54,10 +55,13 @@ const blank = () => ({
     neks: [],                 /* the nekudos he has besides the kometz, in the order they came */
     nekSoon: [], nekOff: [],  /* the same as soon and off, for the nekudos */
     lit: {},                  /* which letters he has read with each */
+    kometz: false,            /* has the kometz told him who it is? (blast.js) */
     readable: [],             /* the ones she has recorded with every letter: not saved, see below */
     round: 0,
     read: [],                 /* the lessons done, by somebody learning it late: lessons.js */
     town: R.fresh(),          /* every letter with every nekudah, for five and six and for somebody learning it late: rows.js */
+    gave: "", coins: 0,       /* the day he last put a coin in the pushka on his path, and how many there have been */
+    deeds: 0,                 /* homes the Mitzvah Tank has been to: deeds.js */
     path: P.fresh(),          /* where he is on it, what he likes best, and how tall his tree is: path.js */
     choose: 2,                /* places he chooses between: 2, 3 or all four */
     minutes: P.USUAL,         /* of playing in a day, then the letters go to sleep. 0: they never do */
@@ -95,13 +99,16 @@ let arriving = null,          /* he has just come from a game: { walk, seen: the
     every = false;            /* all of them and no bedtime, whatever the settings say: for the tests */
 const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].join("-"); };      /* his day, not Greenwich's: toISOString() started tomorrow at suppertime */
 const asleep = () => !every && P.over(app.state.path, app.state.minutes);
+const shut = s => app.who === "small" && !s.kometz && !L.joins(s) ? ["blast"] : [];      /* a letter by itself first, and then with its kometz: see path.js */
 let arrived = 0;
-/* his train, for the simple pictures: with 3D it is a real one (land.js) */
-const CART = `<svg class="cart" viewBox="0 0 220 100" aria-hidden="true"><path d="M96 78h30" stroke="#3b352e" stroke-width="6"/><rect x="6" y="52" width="92" height="28" rx="6" fill="#f6b93b"/><rect x="6" y="52" width="92" height="9" rx="4.5" fill="#ffd77f"/><rect x="118" y="76" width="92" height="8" rx="4" fill="#3b352e"/><rect x="150" y="42" width="56" height="35" rx="15" fill="#2f86c9"/><rect x="122" y="22" width="42" height="56" rx="6" fill="#2f86c9"/><rect x="130" y="31" width="25" height="20" rx="5" fill="#dff3fc"/><rect x="116" y="12" width="54" height="12" rx="6" fill="#3b352e"/><path d="M185 42V24" stroke="#3b352e" stroke-width="11"/><path d="M177 22h16" stroke="#f3cd62" stroke-width="7" stroke-linecap="round"/><path d="M174 43v33" stroke="#f3cd62" stroke-width="4"/>${[[28, 12], [76, 12], [134, 13], [166, 13], [195, 11]].map(([x, r]) => `<circle cx="${x}" cy="${97 - r}" r="${r}" fill="#3b352e"/><circle cx="${x}" cy="${97 - r}" r="${r * .55}" fill="#f3cd62"/>`).join("")}</svg>`;
+/* his tank, for the simple pictures: with 3D it is a real one (land.js). It is turned round on the page, so its name is turned round here */
+const CART = `<svg class="cart" viewBox="0 0 220 100" aria-hidden="true"><path d="M9 52V14" stroke="#d7dce3" stroke-width="3"/><path d="M9 14h24v15H9z" fill="#ff8a2a"/><path d="M4 50h102V26q0-5 5-5h54q8 0 12 7l18 32 13 4q6 3 6 11v15H4z" fill="#f7fafd"/><rect x="14" y="56" width="84" height="21" rx="4" fill="#f6b93b"/><rect x="4" y="47" width="102" height="7" rx="3.5" fill="#1f6fd0"/><rect x="4" y="84" width="210" height="6" fill="#1f6fd0"/><path d="M4 81.5h210" stroke="#ffc928" stroke-width="2"/><path d="M154 57V31h13l15 26z" fill="#8fd0ee"/><rect x="116" y="28" width="28" height="54" rx="4" fill="#dfe9f6"/><rect x="120" y="32" width="20" height="21" rx="3" fill="#8fd0ee"/><path d="M168 15l16-7v18l-16-6z" fill="#ffc928"/><rect x="104" y="0" width="60" height="21" rx="5" fill="#1f6fd0"/><rect x="107" y="3" width="54" height="15" rx="3" fill="#fff"/><g transform="scale(-1 1)" fill="#1f6fd0">${word("מצוה", -134, 14.2, 8)}</g>${[28, 180].map(x => `<circle cx="${x}" cy="85" r="15" fill="#2b2e34"/><circle cx="${x}" cy="85" r="8.5" fill="#d7dce3"/>`).join("")}</svg>`;
 function path(){
   const s = app.state, p = s.path, came = arriving, letters = s.set.length ? s.set : ["א"]; arriving = null;
   if(P.morning(p, today())) app.save();
-  const dark = asleep(), all = every || s.choose >= P.GAMES.length, { places, back } = P.offer(p, all ? P.GAMES.length : s.choose), split = !dark && !all;
+  const dark = asleep(), all = every || s.choose >= P.GAMES.length, { places, back } = P.offer(p, all ? P.GAMES.length : s.choose, shut(s)), split = !dark && !all;
+  /* the tank and the train take turns (deeds.js): its name, and its picture where there is no 3D */
+  const ride_ = tiles.find(t => t.dataset.game === "train"), rail = byRail(s.deeds); if(ride_){ ride_.querySelector("b").textContent = rail ? "Mitzvah Train" : "Mitzvah Tank"; ride_.querySelector("img").src = `art/card-${rail ? "rails" : "train"}.webp`; }
   host.classList.toggle("night", dark); night.hidden = !dark; pal.hidden = !split; Tune.want(!dark);
   if(split) host.dataset.places = places.length; else delete host.dataset.places;
   for(const t of tiles){ const g = t.dataset.game, n = places.indexOf(g);
@@ -116,22 +123,35 @@ function path(){
   /* the newest letter he has walks with him, and the others are at home in the places */
   const with_ = letters[letters.length - 1]; if(split){ pal.innerHTML = CART + friend(with_, HUES[letters.length % HUES.length]); pal.classList.toggle("ride", !!(came && came.walk) && !app.reduced); }
   const rest = letters.filter(c => c !== with_), at = p.step * 2 % Math.max(1, rest.length), others = all ? letters : rest.length ? [...rest.slice(at), ...rest.slice(0, at)] : letters;
-  pack = real(app, "home", host, land = meadow(host, others, app.last, split ? { yom, late: P.late(p, s.minutes), tree: P.tall(p.tree), walk: !!ride, past, view: P.view(p), seed: p.step + p.tree, born: tiles.filter(t => t.classList.contains("born")).map(t => t.dataset.game), ducks: !!(came && came.walk) && Math.random() < .3 } : {}));
+  pack = real(app, "home", host, land = meadow(host, others, app.last, split ? { yom, rails: byRail(s.deeds), late: P.late(p, s.minutes), tree: P.tall(p.tree), walk: !!ride, past, view: P.view(p), seed: p.step + p.tree, born: tiles.filter(t => t.classList.contains("born")).map(t => t.dataset.game), ducks: !!(came && came.walk) && Math.random() < .3 } : { rails: byRail(s.deeds) }));
   clearTimeout(arrived); host.classList.toggle("riding", !!ride); host.style.setProperty("--ride", took - .2 + "s");
-  if(ride){ chugs(took / .24 | 0, 120, 230); arrived = setTimeout(() => host.classList.remove("riding"), took * 1000 + 100); }
+  if(ride){ drives(took - .4, 120); arrived = setTimeout(() => host.classList.remove("riding"), took * 1000 + 100); }
 }
 /* What the Jewish calendar has standing beside the path (year.js). Somebody who touches one hears what it is, or the
    greeting, and once a day she gives the greeting by herself. Until she has recorded them they only jump. */
 const deck = $("#deck"), WORDS = { candles: "word-ner", fruittree: "word-etz" }; let yom = null, looking = null;      /* looking: a grown-up is having a look at one of them, from the settings */
 function decorate(split, back, came){
-  yom = split ? looking || Year.season(new Date()) : null; deck.innerHTML = ""; host.classList.toggle("back", !!back); if(!yom) return;
-  for(const t of yom.things){ const b = document.createElement("button"); b.type = "button"; b.className = "deco"; b.dataset.thing = t; b.setAttribute("aria-label", Year.CALLED[t] || t); b.innerHTML = `<img src="art/things/${t}.webp" alt="" draggable="false">`;
-    const says = [V.has(WORDS[t] || "word-" + t), V.has(yom.clip)].filter(Boolean); let n = 0;
+  const s = app.state; yom = split ? app.season() : null; deck.innerHTML = ""; host.classList.toggle("back", !!back); if(!split) return;
+  /* And the pushka: one coin a day, the first thing he can do. Then it is somebody else's turn to stand there, if there is anybody */
+  const owes = s.gave !== today() && !looking, stand = yom ? [...yom.things] : []; if(app.who === "small" && s.round > 0 && !stand.includes("pushka") && (owes || !stand.length)) stand.splice(Math.min(1, stand.length), 0, "pushka"); stand.length = Math.min(3, stand.length);
+  if(yom) V.ready(V.has(yom.clip)); if(owes && stand.includes("pushka")) V.ready(V.has("pushka-start"), V.has((s.coins + 1) % 10 ? "pushka-in" : "pushka-full"));      /* before they are wanted */
+  for(const t of stand){ if(t === "pushka"){ deck.append(pushka(owes)); continue; } const b = document.createElement("button"); b.type = "button"; b.className = "deco"; b.dataset.thing = t; b.setAttribute("aria-label", Year.CALLED[t] || t); b.innerHTML = `<img src="art/things/${t}.webp" alt="" draggable="false">`;
+    const says = [V.has(WORDS[t] || "word-" + t), V.has(yom.clip)].filter(Boolean); let n = 0; V.ready(...says);
     b.addEventListener("pointerdown", e => { e.preventDefault(); if(leaping) return; b.at = performance.now(); b.classList.remove("hop"); void b.offsetWidth; b.classList.add("hop"); S.toy(t); if(says.length && !V.talking()) V.say(says[n++ % says.length]); }); deck.append(b); }
-  const s = app.state, here = yom; if(s.greeted === today() || looking || came && came.walk || !V.has(yom.clip)) return;
+  if(owes && stand.includes("pushka") && !asked && !(came && came.walk) && V.has("pushka-start")){ asked = true; const box = deck.querySelector("[data-want]"); V.wait(700).then(() => V.next(() => app.current === "home" && deck.contains(box) && box.dataset.want, "pushka-start")); return; }
+  const here = yom; if(!yom || s.greeted === today() || looking || came && came.walk || !V.has(yom.clip)) return;
   s.greeted = today(); app.save(); V.wait(400).then(() => V.next(() => app.current === "home" && yom === here, here.clip));
 }
+/* A coin, and she says so; every tenth time it is full. The rest of that day it only gives a hop */
+let asked = false;
+function pushka(owes){
+  const b = document.createElement("button"), s = app.state; b.type = "button"; b.className = "deco"; b.dataset.thing = "pushka"; b.setAttribute("aria-label", owes ? "The pushka: give tzedakah" : "The pushka"); b.innerHTML = `<img src="art/things/pushka.webp" alt="" draggable="false">`; if(owes) b.dataset.want = "1";
+  b.addEventListener("pointerdown", e => { e.preventDefault(); if(leaping) return; b.classList.remove("hop"); void b.offsetWidth; b.classList.add("hop"); if(!b.dataset.want){ b.at = performance.now() - 620; return S.hop(); }
+    delete b.dataset.want; b.at = performance.now(); b.setAttribute("aria-label", "The pushka"); s.gave = today(); s.coins++; app.save(); S.hop(); setTimeout(() => S.coin(), app.reduced ? 0 : 560); V.wait(app.reduced ? 100 : 700).then(() => V.next(() => app.current === "home" && deck.contains(b), V.has(s.coins % 10 ? "pushka-in" : "pushka-full"))); });
+  return b;
+}
 /* any of them, whatever the day is */
+app.season = () => looking || Year.season(new Date());
 app.yomtov = id => { looking = id ? Year.look(id) : null; app.show("home"); };
 app.grows = () => land && land.grows ? land.grows() : [];      /* where the trees are: for the checks */
 /* The end of the path. The tree grows, one after another they shut their eyes, and she says
@@ -151,19 +171,21 @@ function sleep(p, letters, came){
 }
 /* A game has come to the end of a round, and she has finished what she was saying. */
 app.roundOver = game => {
-  const s = app.state, all = P.GAMES.length, seen = P.offer(s.path, s.choose);
-  P.finished(s.path, game, s.choose); app.save();
+  const s = app.state, all = P.GAMES.length, seen = P.offer(s.path, s.choose, shut(s));
+  P.finished(s.path, game, s.choose, shut(s)); app.save();
   const go = () => { arriving = { walk: true, seen: s.choose < all ? [...seen.places, seen.back] : null }; home(); if(!app.reduced) iris(innerWidth / 2, innerHeight / 2); };
   if(app.reduced) return go();
   const here = playing; iris(innerWidth / 2, innerHeight / 2, true); setTimeout(() => { if(playing === here && app.current === game) go(); else document.querySelector(".iris")?.remove(); }, 230);
 };
-pal.addEventListener("pointerdown", e => { e.preventDefault(); const c = pal.textContent.trim(), r = pal.getBoundingClientRect(); land && land.hop && land.hop(); if(!host.classList.contains("real")) jiggle(pal.querySelector(".friend"), app.reduced); if(e.clientX > r.right + 4) S.toot(); else S.hop(); V.label(c); });      /* the engine toots, and he hears whose train it is */
+pal.addEventListener("pointerdown", e => { e.preventDefault(); const c = pal.querySelector(".friend")?.dataset.ch, r = pal.getBoundingClientRect(); land && land.hop && land.hop(); if(!host.classList.contains("real")) jiggle(pal.querySelector(".friend"), app.reduced); if(e.clientX < r.left - 4) S.honk(); else S.hop(); V.label(c); });      /* the engine toots, and he hears whose train it is */
 
+/* The letters he begins with: two of them for a little one, and four for somebody older. See learn.js */
+function first(){ L.begin(app.state, app.who === "small" ? L.FIRST : L.START_SET); }
 /* His letters from the very beginning. The switches stay as they are. */
 function startOver(raw){
   try { localStorage.setItem(keyOf(app.who) + "/before", raw); } catch {}
   Object.assign(app.state, { hist: {}, set: [], soon: [], off: [], recent: [], since: 0, nekSince: 0, did: 0, round: 0, lastDay: "", parcelDay: "", tiredOn: "", forgive: true, rest: null, run: null, neks: [], nekSoon: [], nekOff: [], lit: {}, town: R.fresh(), read: [] });
-  L.begin(app.state);
+  first();
 }
 
 function wake(who){
@@ -180,6 +202,7 @@ try {
     if(Array.isArray(p.recent)) s.recent = p.recent;
     for(const k of ["neks", "nekSoon", "nekOff"]) if(Array.isArray(p[k])) s[k] = p[k].filter(id => id !== "kometz" && L.NEK.includes(id));
     s.lit = p.lit && typeof p.lit === "object" ? p.lit : {};
+    s.kometz = p.kometz == null ? (p.round | 0) > 0 : !!p.kometz;      /* whoever played before 31 December 2026 has met it */
     s.auto = p.auto !== false;
     if(!p.recent){                       /* saved before the levels: any he has never met come by parcel */
       s.set = s.set.filter(c => L.card(s.hist, c).seen);
@@ -200,7 +223,7 @@ try {
     s.lastDay = p.lastDay || "";
     s.parcelDay = p.parcelDay || "";
     s.tiredOn = p.tiredOn || ""; s.fresh = p.fresh | 0; s.forgive = p.forgive !== false; s.rest = p.rest ? { calm: p.rest.calm | 0 } : null;
-    s.path = P.load(p.path);
+    s.path = P.load(p.path); s.deeds = Math.max(0, p.deeds | 0); s.coins = Math.max(0, p.coins | 0); s.gave = typeof p.gave === "string" ? p.gave : "";
     s.choose = P.CHOICES.includes(p.choose) ? p.choose : 2; s.minutes = P.minutes(p);
     s.started = !!p.started; s.greeted = p.greeted || ""; s.glad = p.glad || ""; s.town = R.load(p.town); s.read = Array.isArray(p.read) ? p.read.filter(x => typeof x === "string") : [];
     /* Everything before then was a grown-up trying it out, and she asked for it to start
@@ -211,7 +234,7 @@ try {
 app.state.missing = L.LETTERS.filter(c => !V.recorded(c));
 app.state.readable = L.NEK.filter(id => id !== "kometz" && V.readable(id));      /* a nekudah waits for its whole row */
 app.state.neks = app.state.neks.filter(id => app.state.readable.includes(id));
-L.begin(app.state);
+first();
 app.save();
 }
 /* whoever it was the last time. Before there was a choice, there was only the one for three and four */
@@ -247,8 +270,8 @@ const town = makeTown(app), late = makeLate(app);
 const parcel = games.arrive = makeArrive(app);
 let playing = null, sitting = false;
 
-function open(which){
-  V.hush();                       /* his tap wins over anything still playing */
+function open(which, let_ = false){
+  if(!let_) V.hush();             /* his tap wins over anything still playing. Except her very first words to him: those she may finish */
   if(playing && games[playing]) games[playing].leave();
   playing = which;
   countToday();                   /* on a home screen it can stay open for days */
@@ -323,7 +346,8 @@ function iris(x, y, shut){
 
 /* ---------- home ---------- */
 let leaping = 0;
-function chugs(n, from, gap){ const here = land; for(let i = 0; i < n; i++) setTimeout(() => { if(app.current === "home" && land === here) S.chug(); }, from + i * gap); }
+/* the motor, for this many seconds */
+function drives(sec, from){ const here = land; for(let i = 0; i < sec / .9; i++) setTimeout(() => { if(app.current === "home" && land === here) S.motor(); }, from + i * 900); }
 document.addEventListener("pointerdown", () => { const t = performance.now(); if(t < openFrom) openFrom = Math.min(settleBy, Math.max(openFrom, t + 500)); }, { capture: true, passive: true });
 for(const btn of document.querySelectorAll("[data-game]")){
   btn.addEventListener("click", () => {
@@ -333,12 +357,17 @@ for(const btn of document.querySelectorAll("[data-game]")){
     const go = () => { leaping = 0; if(app.current !== "home" || here !== land) return; open(game); if(!app.reduced) iris(r.left + r.width / 2, r.top + r.height / 2); };
     const wait = land ? land.leap(game) : 0;
     if(!wait) return go();
-    V.hush(); Tune.want(false); if(pal.hidden) S.hop(); else { if(game !== "train") S.toot(); chugs(5, 60, 190); setTimeout(S.hop, wait.hit - 340); }
+    V.hush(); Tune.want(false); if(pal.hidden) S.hop(); else { if(game !== "train") S.honk(); drives(.9, 60); setTimeout(S.hop, wait.hit - 340); }
     setTimeout(() => S.landed(game), wait.hit); leaping = setTimeout(go, wait.all);
   });
   btn.addEventListener("pointerdown", () => btn.classList.add("down"));
   for(const e of ["pointerup", "pointercancel", "pointerleave"]) btn.addEventListener(e, () => btn.classList.remove("down"));
 }
+/* The corner that belongs to the way home, from the top left of the screen. Nothing he could tap ever goes there. Under a notch it comes further down */
+let corner = null, edges = null; window.addEventListener("resize", () => { corner = edges = null; });
+/* And what a notch and the bar at the bottom take: nothing he needs goes there either. `side` is the wider of the two, for what stands in the middle */
+app.edges = () => { if(edges) return edges; const s = getComputedStyle(document.documentElement), [l, r, t, b] = ["--el", "--er", "--et", "--eb"].map(k => parseFloat(s.getPropertyValue(k)) || 0); return edges = { l, r, t, b, side: Math.max(l, r) }; };
+app.corner = () => { if(corner) return corner; const r = document.querySelector(".screen:not([hidden])>.topbar>[data-home]")?.getBoundingClientRect(); return r && r.width ? corner = { w: r.right + 12, h: r.bottom + 12 } : { w: 76, h: 70 }; };
 /* The way home lies on top of the game. In the middle of quick tapping it is a miss, not a wish */
 let busyAt = -1e9, missed = -1e9;      /* missed: when. It is about that one tap, not whichever comes next */
 document.addEventListener("pointerdown", e => { const t = performance.now(), way = e.target.closest?.("[data-home]"); if(way) missed = t - busyAt < 500 ? t : -1e9; else if(playing) busyAt = t; }, { capture: true, passive: true });
@@ -354,8 +383,8 @@ const NEKS = Object.fromEntries(L.NEK.map(id => [id, L.nekName(id)]));
 function drawNekudos(){
   const s = app.state, grid = $("#nekGrid"); grid.innerHTML = "";
   for(const id of L.NEK){
-    const b = document.createElement("button"), has = L.neksOf(s).includes(id), coming = s.nekSoon.includes(id), can = id === "kometz" || s.readable.includes(id);
-    b.type = "button"; b.innerHTML = `<span>${sign(withNek("א", id), true)}</span>${NEKS[id]}`; b.setAttribute("aria-pressed", has ? "true" : "false"); b.classList.toggle("coming", coming); b.disabled = !can || id === "kometz";
+    const b = document.createElement("button"), first = id === "kometz", has = first ? s.kometz : L.neksOf(s).includes(id), coming = first ? !s.kometz : s.nekSoon.includes(id), can = first || s.readable.includes(id);
+    b.type = "button"; b.innerHTML = `<span>${sign(withNek("א", id), true)}</span>${NEKS[id]}`; b.setAttribute("aria-pressed", has ? "true" : "false"); b.classList.toggle("coming", coming); b.disabled = !can || first;
     b.setAttribute("aria-label", NEKS[id] + (coming ? ", coming next" : can ? "" : ", not recorded yet"));
     b.addEventListener("click", () => {
       if(has){ s.neks = s.neks.filter(x => x !== id); s.nekOff.push(id); } else if(coming) s.nekSoon = s.nekSoon.filter(x => x !== id); else { s.nekSoon.push(id); s.nekOff = s.nekOff.filter(x => x !== id); s.parcelDay = ""; }
@@ -369,7 +398,7 @@ function drawNekudos(){
 function nekNews(s){
   const left = L.NEK.filter(id => id !== "kometz" && !s.readable.includes(id)), more = left.length === L.NEK.length - 1 ? "The other nekudos come once you have recorded their rows (npm run record)." : L.nekPlan(s) || (left.length ? `Still to record: ${left.map(id => NEKS[id]).join(", ")}.` : s.neks.length < L.NEK.length - 1 ? "" : s.neks.every(id => L.card(s.hist, id).box >= L.KNOWN) ? "All nine nekudos are known. The town, for ages 5 to 6, takes every letter with every one of them." : "All nine nekudos are in play.");
   const on = s.neks.map(id => `${NEKS[id]}: ${L.LEVELS[L.levelOf(L.card(s.hist, id).box)].name.toLowerCase().replace("with a kometz", "by how it reads")}, read with ${(s.lit[id] || "").length} letters.`);
-  return [...on, more].filter(Boolean).join(" ");
+  return [s.kometz ? "" : "Kometz comes first. It says who it is in the siddur, once two letters are found by ear.", ...on, more].filter(Boolean).join(" ");
 }
 function drawLetters(){
   drawNekudos();
@@ -378,10 +407,10 @@ function drawLetters(){
   for(const c of L.LETTERS){
     const b = document.createElement("button"), has = s.set.includes(c), coming = s.soon.includes(c);
     b.type = "button";
-    b.textContent = c;
+    b.innerHTML = sign(c); b.setAttribute("aria-label", L.spell(c));
     b.setAttribute("aria-pressed", has ? "true" : "false");
     b.classList.toggle("coming", coming);
-    if(coming) b.setAttribute("aria-label", L.spell(c) + ", coming next"); else if(L.little(c)) b.setAttribute("aria-label", L.spell(c));
+    if(coming) b.setAttribute("aria-label", L.spell(c) + ", coming next");
     b.addEventListener("click", () => {
       warn.textContent = "";
       if(has){
@@ -401,7 +430,7 @@ function drawLetters(){
 function refreshProgress(){
   const s = app.state, next = L.upcoming(s);
   $("#report").textContent = L.report(s); $("#together").textContent = L.together(s);
-  const chips = cs => cs.map(c => `<i>${c}</i>`).join("");
+  const chips = cs => cs.map(c => `<i title="${L.spell(c)}">${sign(c)}</i>`).join("");
   $("#ladder").innerHTML = L.LEVELS.map((l, i) => {
     if(!s.sounds && l.from === L.SOUND) return "";
     const on = s.set.filter(c => L.levelOf(L.card(s.hist, c).box) === i);
@@ -502,7 +531,7 @@ function openPanel(){
   fill(); $(".sheet").scrollTop = 0;
 }
 /* Whose game it is. Another one is there at once, behind the settings, with its own progress */
-const WHOSE = { small: "The meadow: one letter at a time, in four little games. It starts with four letters, א בּ ג ד, and the rest come one at a time, in the order of the Alef-Beis.", big: "The Mitzvah Tank: it goes from house to house, and every house is a letter with a nekudah. The four little games are there too, in the park.", late: "Short lessons in words, for somebody older who is learning to read it now." };
+const WHOSE = { small: "One letter at a time, in four little games along a path. It begins with an alef in honey and then a beis, and the rest come one at a time, in the order of the Alef-Beis.", big: "The Mitzvah Tank: it goes from house to house, and every house is a letter with a nekudah. The four little games are there too, in the park.", late: "Short lessons in words, for somebody older who is learning to read it now." };
 $("#whoSeg").addEventListener("click", e => { const b = e.target.closest("[data-who]"); if(!b || b.dataset.who === app.who) return; V.hush(); town.leave(); app.choose(b.dataset.who); app.state.started = true; app.save(); start.hidden = true; front(); fill(); });
 /* what the next street is waiting for */
 function streetNews(s, open, can){
@@ -550,7 +579,7 @@ panel.addEventListener("click", e => { /* the finger that opened it is still com
 const start = $("#start"), go = $("#go");
 let hello = null, going = 0, met = null;
 function title(){
-  app.current = "start"; Tune.want(true); start.hidden = false;
+  app.current = "start"; Tune.want(true); start.hidden = false; $(".hello").innerHTML = [["א", 28], ["\uFB31", 205], ["ג", 145]].map(([c, h]) => `<i>${friend(c, h)}</i>`).join("");      /* the three who are there without 3D. With it, open.js has its own */
   if(!app.state.flat){ start.classList.add("soon"); setTimeout(() => start.classList.remove("soon"), 2000); }
   pack = real(app, "start", start, app.hello = hello = opening(start));
 }
@@ -558,13 +587,13 @@ go.addEventListener("click", () => {
   if(going) return;
   /* It is the one for three and four until a grown-up says something else in the settings. More than one of them
      has played on this tablet: whose turn is it? */
-  app.state.started = true; app.save(); const theirs = VERSIONS.filter(started), first = theirs.length > 1;
+  app.state.started = true; app.save(); const theirs = VERSIONS.filter(started), several = theirs.length > 1;
   for(const b of document.querySelectorAll("#who [data-who]")) b.hidden = !theirs.includes(b.dataset.who);
   app.save();
   warm();
   const r = go.getBoundingClientRect();
   P.morning(app.state.path, today()); const night_ = asleep();
-  const enter = () => { going = 0; start.hidden = true; if(first) app.show("who"); else front(); if(!app.reduced) iris(r.left + r.width / 2, r.top + r.width / 2); };
+  const enter = () => { going = 0; start.hidden = true; if(several) app.show("who"); else if(L.newborn(app.state) && app.who === "small" && !night_) open("honey", true); else front(); if(!app.reduced) iris(r.left + r.width / 2, r.top + r.width / 2); };
   const wait = hello ? hello.go() : 0;
   S.hop();
   /* She is glad to see him, once a day, whatever he did yesterday: that isn't something to be earned. Then she talks
@@ -595,6 +624,7 @@ fontsReady().then(() => {
   if(app.state.started && ["#meadow", "#path"].includes(location.hash)){ start.hidden = true; return app.show("home"); }
   if(app.state.started && location.hash === "#front"){ start.hidden = true; return front(); }
   V.ready("prompt-letsplay", V.has("prompt-happy"), ...L.START.map(c => "letter-" + idOf(c)));
+  if(app.state.started && app.who === "small") V.ready(V.has("pushka-start"), V.has((app.season() || {}).clip));      /* the first things she says on the path */
   for(const el of document.querySelectorAll(".screen")) el.hidden = true;
   title();
 });
@@ -630,6 +660,6 @@ for(const e of ["gesturestart", "gesturechange", "dblclick", "dragstart"])
 document.addEventListener("contextmenu", e => { if(!e.target.closest("#panel")) e.preventDefault(); });
 document.addEventListener("touchmove", e => { if(e.touches.length > 1 && !e.target.closest("#panel")) e.preventDefault(); }, { passive: false });
 document.addEventListener("click", e => {
-  const b = e.detail === 0 && e.target.closest && e.target.closest(".bub,.wagon,.waiting,.engine,.duck,.pad,.sweet,.deco,.house,.rv,.coin,.pushka,.choice,.slip");
+  const b = e.detail === 0 && e.target.closest && e.target.closest(".bub,.wagon,.waiting,.engine,.duck,.pad,.sweet,.deed,.guest,.deco,.house,.rv,.coin,.pushka,.choice,.slip");
   if(b) b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
 });

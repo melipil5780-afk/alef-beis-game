@@ -100,6 +100,12 @@ export function tick(step = 0){
   tone(c, c.currentTime, f, f, 0.045, 0.05, "sine");
 }
 
+/* A little bell, up and down the same five notes however he drums: they always go together. */
+export function chime(step = 0){
+  const c = ctx(); if(!c) return; const f = [523, 587, 659, 784, 880, 784, 659, 587][step % 8];
+  tone(c, c.currentTime, f, f, 0.32, 0.10, "sine"); tone(c, c.currentTime, f * 2, f * 2, 0.18, 0.035, "sine");
+}
+
 export function sparkle(){
   const c = ctx(); if(!c) return; const t = c.currentTime;
   [523, 659, 784, 1047].forEach((f,i) => tone(c, t + i*0.09, f, f, 0.25, 0.16, "triangle"));
@@ -111,16 +117,6 @@ export function fizz(){
   hiss(c, c.currentTime, 0.11, 0.07, "highpass", 2600);
 }
 
-/* The train's whistle: two notes together, warm rather than shrill. */
-export function toot(){
-  const c = ctx(); if(!c) return; const t = c.currentTime;
-  for(const [at, dur] of [[0, .2], [.27, .5]])
-    for(const f of [466, 587]) tone(c, t + at, f, f * .98, dur, 0.13, "triangle");
-}
-export function chug(){
-  const c = ctx(); if(!c) return;
-  hiss(c, c.currentTime, 0.11, 0.11, "lowpass", 900);
-}
 export function scrub(){
   const c = ctx(); if(!c) return;
   hiss(c, c.currentTime, 0.08, 0.06, "bandpass", 1700 + Math.random() * 900, 1.4);
@@ -134,14 +130,14 @@ export function squeak(){
   tone(c, t, 700, 1250, 0.09, 0.14, "triangle"); tone(c, t + .11, 1150, 640, 0.12, 0.12, "triangle");
 }
 
-/* The sheep takes off, and comes down in the pond, on the train, and so on. */
+/* The sheep takes off, and comes down among the bubbles, on the tank, and so on. */
 export function hop(){
   const c = ctx(); if(!c) return;
   tone(c, c.currentTime, 260, 620, 0.22, 0.13, "triangle");
 }
 export function landed(where){
-  if(where === "pop"){ plop(0); splash(); }
-  else if(where === "train") toot();
+  if(where === "pop"){ plop(0); fizz(); }
+  else if(where === "train") honk();
   else if(where === "honey"){ plop(3); gloop(); }
   else if(where === "blast") boing();
   else if(where === "in") sparkle();
@@ -193,11 +189,11 @@ export function caught(n = 0){
   const c = ctx(); if(!c) return; const t = c.currentTime, f = [523, 587, 659, 784, 880, 1047][n % 6];
   tone(c, t, f, f * 1.5, 0.12, 0.17, "triangle"); hiss(c, t, 0.03, 0.10, "highpass", 3000);
 }
-/* up it goes: a rush of air, and a note that climbs with it */
-export function blast(){
+/* up out of the siddur: a breath of air, and little bells that climb with it. (It was the roar of a rocket) */
+export function rising(){
   const c = ctx(); if(!c) return; const t = c.currentTime;
-  hiss(c, t, 1.5, 0.30, "lowpass", 620, .6); hiss(c, t, 1.1, 0.10, "bandpass", 1500, .5);
-  tone(c, t, 130, 780, 1.35, 0.15, "triangle"); tone(c, t + .02, 196, 1170, 1.35, 0.07, "sine");
+  hiss(c, t, 1.3, 0.09, "bandpass", 1500, .5); tone(c, t, 196, 784, 1.35, 0.09, "sine");
+  [392, 494, 587, 784, 988, 1175, 1568].forEach((f, i) => tone(c, t + .06 + i * .15, f, f, .42, .085 - i * .006, "sine"));
 }
 export function boing(){
   const c = ctx(); if(!c) return; const t = c.currentTime;
@@ -205,6 +201,9 @@ export function boing(){
 }
 
 /* the tank's horn, a doorbell, a coin in the pushka, and the light that goes on in a window */
+/* the train's whistle, and its steam */
+export function toot(){ const c = ctx(); if(!c) return; const t = c.currentTime; for(const [at, dur] of [[0, .2], [.27, .5]]) for(const f of [466, 587]) tone(c, t + at, f, f * .98, dur, .13, "triangle"); }
+export function chug(){ const c = ctx(); if(!c) return; hiss(c, c.currentTime, .11, .11, "lowpass", 900); }
 export function honk(){ const c = ctx(); if(!c) return; const t = c.currentTime; for(const [at, d] of [[0, .11], [.16, .22]]) for(const f of [392, 494]) tone(c, t + at, f, f * .99, d, .075, "sawtooth"); }
 export function bell(n = 0){ const c = ctx(); if(!c) return; const t = c.currentTime, k = [1, 1.122, .891, 1.26][n % 4]; tone(c, t, 988 * k, 984 * k, .42, .11); tone(c, t + .15, 784 * k, 780 * k, .55, .10); }
 export function coin(){ const c = ctx(); if(!c) return; const t = c.currentTime; for(const [at, f, v] of [[0, 2350, .09], [.05, 3140, .06], [.13, 2100, .06], [.19, 2790, .04]]) tone(c, t + at, f, f * .995, .16, v, "triangle"); }

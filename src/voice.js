@@ -39,6 +39,9 @@ function decode(name){
     .catch(() => decoded.delete(name));          /* try again another time */
 }
 
+/* Waits for one that is on its way, but not for long. Nothing, if it didn't come */
+async function arrives(name, ms){ const t = performance.now(); while(decoded.get(name) === null && performance.now() - t < ms) await wait(15); return decoded.get(name) || null; }
+
 /* Have these in memory before they are wanted. The opening line comes with the very first
    tap: read beforehand, it goes through the same player as the music and starts at once. */
 export const ready = (...names) => names.filter(Boolean).forEach(decode);
@@ -129,7 +132,8 @@ export function play(asked){
     const me = { name: asked, at: () => 0, stop(){ if(over) return; over = true; clearTimeout(t); halt(); if(playing === me) playing = null; res(); }, end(){ if(!over) ended = { name: asked, at: performance.now() }; me.stop(); } };
     playing = me;
 
-    const c = context(), buf = decoded.get(name);
+    decode(name);
+    const c = context(); let buf = decoded.get(name);
     const go = () => {
       const src = c.createBufferSource(), g = c.createGain();
       const { from: first, to, gain } = about(name), from = Math.max(first, skip);
@@ -146,9 +150,11 @@ export function play(asked){
     /* just back from a call, or his very first tap: it is on its way, and an <audio> would
        be refused, so she waits for it a moment rather than say nothing */
     if(c && buf) return void Promise.race([c.resume().catch(() => {}), wait(500)]).then(() => { if(over) return; if(c.state === "running") go(); else element(); });
+    /* it is still being read in: a moment, and it is here. An iPhone refuses the <audio> unless he has lifted his finger that very
+       moment, so the first time in a day she stood at the pushka and said nothing */
+    if(c && c.state === "running" && buf === null) return void arrives(name, 500).then(b => { if(over) return; buf = b; if(b && c.state === "running") go(); else element(); });
     element();
     function element(){
-    decode(name);
     const a = clip(name);
     a.onended = me.end;
     halt = () => { a.onended = null; try { a.pause(); a.currentTime = 0; } catch {} };
@@ -393,12 +399,12 @@ let lastReact = null, reactedAt = -9999;
    to somebody learning letters, that is the sound of one. */
 const FITS = {
   pop:    ["pop", "wow", "haha", "ooh"],                  /* an empty bubble, a balloon */
-  water:  ["splash", "haha", "ooh"],
+  air:    ["haha", "ooh", "wow"],                         /* between the bubbles. Not "Splash!": they float outside 770 now */
   tickle: ["haha", "silly", "boing"],                     /* a letter, the sun, a door he shuts */
   pour:   ["more", "wow", "ooh"],
   poured: ["wow", "lookatthat", "ooh"],                   /* the last of the cake, sprinkles */
 };
-const AGAIN = 2200;                    /* patting the water is not a conversation, and she has a letter to ask for */
+const AGAIN = 2200;                    /* patting the air is not a conversation, and she has a letter to ask for */
 
 /* For a touch that is just a touch. Skipped while she is talking, so the game
    never shouts over itself. */

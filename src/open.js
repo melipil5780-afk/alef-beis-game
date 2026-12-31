@@ -1,6 +1,6 @@
 /* The opening: the game's name in big toy letters that drop out of the sky, Alef, Beis, Gimmel and Daled
- * hopping in to meet him, the train going by behind them, the sheep, and one big round
- * button. The same meadow as the menu, seen from lower down, with the same trees, train
+ * hopping in to meet him, the Mitzvah Tank going by behind them, the sheep, and one big round
+ * button. The same meadow as the menu, seen from lower down, with the same trees, tank
  * and sheep in it (kit, in land.js), so going in is walking on, not changing the page.
  *
  * What is on the page says where things stand: every letter of the title is drawn exactly
@@ -26,7 +26,7 @@ const MADE = {
 
 export function opening(host, set){
   let st, F = 1, G = 0, HZ = 0, wide = false, made = "", type = [], stuff = [], born = 0, off = 0, face = [];
-  const { m, rail, wave, GROW, loco, truck, sheep, stands } = kit(() => st), mine = n => st.mesh("open-" + n, MADE[n]);
+  const { m, rail, wave, GROW, tank, sheep, stands } = kit(() => st), mine = n => st.mesh("open-" + n, MADE[n]);
   const div = document.createElement("div"), gang = WHO.map(([c, h], i) => { div.innerHTML = friend(c, h); return { c, i, svg: div.firstElementChild, up: 0, x: 0, y: 0, w: 0 }; });
   const pet = { up: 0 }, go = host.querySelector("#go"), disc = host.querySelector("#go i"), press = { q: 0, v: 0 };
   const now = () => performance.now() / 1000, since = () => st.calm ? 99 : now() - born;
@@ -87,14 +87,14 @@ export function opening(host, set){
       for(const [x, y, q, v] of wide ? [[.10, .16, .30, 6], [.60, .07, .22, 4], [.80, .33, .26, 5]] : [[.08, .06, .30, 5], [.70, .30, .34, 6], [.30, .405, .26, 4]]){ const z = far * .8, k = Math.min(W, H * 1.2) * q * st.k(z), X = st.wx((x * W + (st.calm ? 0 : (st.t - 40) * v) + W * .2) % (W * 1.4) - W * .2, z), Y = st.wy(y * H, z); for(const [a, b, c] of [[-.36, .06, .20], [-.13, -.10, .28], [.14, -.03, .24], [.36, .08, .17], [.02, .10, .24]]) st.put(mine("cloud"), M.at(X + a * k, Y + b * k, z, c * k, c * k * .82, c * k * .5), [1, 1, 1], { gloss: 0, glow: .34, cast: false }); }
       for(const o of stuff) GROW[o.what](o, G, far);
 
-      /* ---------- the train, going by ---------- */
-      { const z = zAt(H * RAILS()), k = st.k(z), long = (wide ? Math.min(W * .15, H * .40) : W * .30) * k, q = long / 114, x0 = st.wx(0, z), x1 = st.wx(W, z), on = (a, t, c, o) => st.put(a, t, c, o), up = q * 9;
-        st.put(m("box"), M.at(W / 2, G - q * 1.5, z, (x1 - x0) * 1.3, q * 5, q * 74), rgb("#c9bfae"), { kind: 14, gloss: .02, cast: false });
-        const step = q * 26, n = Math.ceil((x1 - x0) * 1.2 / step); for(let i = 0; i < n; i++) st.put(m("box"), M.at(W / 2 + (i - n / 2) * step, G - q * 5, z, q * 10, q * 5, q * 62), rgb("#8a6440"), { gloss: .04 });
-        for(const e of [-21, 21]) st.put(m("box"), M.at(W / 2, G - q * 8.5, z + e * q, (x1 - x0) * 1.3, q * 3.5, q * 4), rgb("#8b8f96"), { gloss: .7 });
-        const span = (x1 - x0) + long * 5.2, speed = (x1 - x0) * .20, lap = span / speed + 4, a = st.calm ? 0 : (T - 1.5) % lap, x = x0 - long + a * speed, spin = a * speed / (15 * q); st.trainX = x;
-        if(T > 1.5 && !st.calm){ const at = X => M.at(X, G - up, z, q); loco(on, at(x), spin); ["#3d7fa8", "#5aa855", "#e0a02c"].forEach((c, i) => truck(on, at(x - (118 + i * 106) * q), rgb(c), i, spin)); st.touch(x, G - 3, z, long * .55, .3);
-          for(let i = 0; i < 8; i++){ const g = ((st.t * 1.6 + i) % 8) / 8, bx = x + 30 * q - g * 8 / 1.6 * speed * .55; if(bx > x0 - long * 3) st.puff(bx, G - up - 104 * q - g * 74 * q, z - 2, (7 + g * 19) * q, [1, 1, 1], .85 * (1 - g), 0); } } }
+      /* ---------- the Mitzvah Tank, going by ---------- */
+      { const z = zAt(H * RAILS()), k = st.k(z), under = H * RAILS() - Math.max(0, ...type.map(l => l.y)) - H * .012, long = Math.min(wide ? Math.min(W * .15, H * .40) : W * .30, under / 2) * k,      /* it goes by below the name, not behind it */
+           q = long / 114, x0 = st.wx(0, z), x1 = st.wx(W, z), all = (x1 - x0) * 1.3;
+        for(const [d, y, c] of [[104, 1.5, "#f3ecdc"], [90, 2, "#7d838c"]]) st.put(m("box"), M.at(W / 2, G - q * y, z, all, q * 5, q * d), rgb(c), { kind: 14, gloss: .02, cast: false });
+        const step = q * 58, n = Math.ceil(all / step); for(let i = 0; i < n; i++) st.put(m("box"), M.at(W / 2 + (i - n / 2) * step, G - q * 5, z - q * 36, q * 28, q * .6, q * 4), [1, .95, .76], { gloss: 0, cast: false });
+        const span = (x1 - x0) + long * 5.2, speed = (x1 - x0) * .20, lap = span / speed + 4, a = st.calm ? 0 : (T - 1.5) % lap, x = x0 - long + a * speed; st.trainX = x;
+        if(T > 1.5 && !st.calm){ tank(chain(M.at(x - 57 * q, G - q * (4.5 + Math.abs(Math.sin(st.t * 15)) * 1.2), z), M.at(0, 0, 0, q)), { n: 3, turn: a * speed / (14 * q), tall: true, sign: true, paint: ["#3d7fa8", "#5aa855", "#e08a2e"].map(rgb), flag: rgb("#ff8a2a"), t: st.t }); for(let i = 0; i < 4; i++) st.touch(x - i * 100 * q, G - 5 * q, z, long * .5, .3);
+          for(let i = 0; i < 6; i++){ const g = (st.t * 1.4 + i / 6) % 1; st.puff(x - (372 + g * 60) * q, G - (10 + g * 24) * q, z - 2, (6 + g * 12) * q, [.96, .92, .82], .55 * (1 - g), 0); } } }
 
       /* ---------- who lives here ---------- */
       { const [to, y, sw] = grazes(), z = zAt(y), size = sw * st.k(z), walk = st.calm ? 1 : clamp((T - 1.2) / 2.2, 0, 1), from = W * 1.15, sx = from + (to - from) * walk, go_ = walk < 1;

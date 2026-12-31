@@ -182,6 +182,7 @@ export function answer(s, c, ok, tapped = null, helped = false, group = null, ki
 function sync(s, c){
   const t = s.town, ch = bare(c), up = (key, box) => { const h = s.hist[key] || (s.hist[key] = L.blank()); if(h.box < box){ h.box = box; h.seen = Math.max(h.seen | 0, 1); } };
   if(isLit(t, ch) || rowOf(c) !== NAMES && isLit(t, c)){ if(!s.set.includes(ch)) s.set.push(ch); up(ch, isLit(t, withNekSafe(ch)) ? 9 : 6); }
+  if(litOf(t, "kometz")) s.kometz = true;      /* they have met: no need to say who it is again (blast.js) */
   s.neks = openRows(s).filter(r => r !== NAMES && r !== "kometz" && litOf(t, r) >= 6); for(const id of s.neks) up(id, Math.min(9, Math.round(share(t, id) * 9)));
 }
 const withNekSafe = ch => takes(ch, "kometz") ? withNek(ch, "kometz") : ch;

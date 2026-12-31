@@ -10,9 +10,9 @@
  */
 import { M, chain, rgb, mix, dice, clamp, real } from "./stage.js";
 import { kit } from "./land.js";
-import { things as solids, parts, GOLD, METAL, middle } from "./things.js";
+import { things as solids, parts, GOLD, METAL, middle, TABLED, laid } from "./things.js";
 import { ALEF_BEIS, NEKUDOS } from "./letters.js";
-import { nekudah, photo } from "./art.js";
+import { nekudah, photo, sign } from "./art.js";
 import * as R from "./rows.js";
 import * as S from "./sfx.js";
 import * as V from "./voice.js";
@@ -35,10 +35,10 @@ export function makeTown(app){
     streets = R.ROWS.map((row, i) => {
       const b = document.createElement("button"), col = Math.floor(i / N), up = i % N, on = open.includes(row); b.type = "button"; b.className = "street" + (on ? "" : " later") + (row === now ? " now" : "") + (R.whole(s.town, row) ? " whole" : ""); b.dataset.row = row; b.disabled = !on;
       b.setAttribute("aria-label", `${called(row)}: ${R.litOf(s.town, row)} of ${R.lettersOf(row).length}` + (on ? "" : can.includes(row) ? ", not open yet" : ", not recorded yet")); b.style.cssText = `width:${w}px;height:${h}px;left:${W - pad - w - col * (w + pad)}px;top:${foot - (up + 1) * h}px;--h:${h}px`;      /* the first five on the right */
-      b.innerHTML = `<span class="end">${photo(ENDS[row])}</span>${flat(row)}<span class="what">${row === R.NAMES ? "<b>א</b>" : nekudah(row)}</span>`; b.addEventListener("click", () => go(row, b)); world.append(b); return { row, el: b, col, up, on };
+      b.innerHTML = `<span class="end">${photo(ENDS[row])}</span>${flat(row)}<span class="what">${row === R.NAMES ? sign("א") : nekudah(row)}</span>`; b.addEventListener("click", () => go(row, b)); world.append(b); return { row, el: b, col, up, on };
     });
     rv = document.createElement("span"); rv.className = "rv"; rv.innerHTML = TANK; world.append(rv); stand(came && came.row && open.includes(came.row) ? came.row : now);
-    const g = document.createElement("button"); g.type = "button"; g.className = "gate"; g.setAttribute("aria-label", "The park: bubbles, honey, blast off and the train"); g.innerHTML = photo("fruittree") + "<b>Park</b>"; g.addEventListener("click", () => { if(!busy || party) app.park(); }); world.append(g);
+    const g = document.createElement("button"); g.type = "button"; g.className = "gate"; g.setAttribute("aria-label", "The park: bubbles, honey, the siddur and the Mitzvah Tank"); g.innerHTML = photo("fruittree") + "<b>Park</b>"; g.addEventListener("click", () => { if(!busy || party) app.park(); }); world.append(g);
   }
   function stand(row){ const s = streets.find(x => x.row === row), h = s.el.offsetHeight, w = Math.min(h * 1.25, s.el.offsetWidth * .185); rv.style.width = w + "px"; rv.style.left = s.el.offsetLeft + s.el.offsetWidth * .888 - w + "px"; rv.style.top = s.el.offsetTop + h - w * .60 + "px"; rv.dataset.row = row; }
   /* off to a street. While the whole town dances he may go when he likes */
@@ -89,7 +89,8 @@ export function makeTown(app){
       }
       /* what stands at the end of it */
       const ze = z + next * .18, px = r.x + r.w * .064, X = st.wx(px, ze), sz = Math.min(r.h * .84, r.w * .125) * st.k(ze), [over, size] = middle(ENDS[s.row]), pop = s._won ? clamp((performance.now() - s._won) / 900, 0, 1) : 1, turn = won && !st.calm ? Math.sin(st.t * .9 + seed) * .30 : 0, big = sz * (ENDS[s.row] === "770" ? 1.05 : 1) * (1 + Math.sin(pop * 3.14) * .3); if(won) st.puff(st.wx(px, z + next * .3), G - sz * .5, z + next * .3, sz * 1.0, [1, .92, .55], .85, 3);
-      thing(ENDS[s.row], chain(M.at(X, G, ze), M.ry(turn), M.at(over * big, 0, 0, big * size)), { lit: won, cast: false, dim: !won });
+      const high = TABLED.has(ENDS[s.row]) || ENDS[s.row] === "pushka" ? .26 * sz : 0, b_ = high ? big * .80 : big; if(high) laid(make(M.at(X, G, ze)), ENDS[s.row], high, .40 * sz, !won);
+      thing(ENDS[s.row], chain(M.at(X, G - high, ze), M.ry(turn), M.at(over * b_, 0, 0, b_ * size)), { lit: won, cast: false, dim: !won });
       if(s.el.classList.contains("now") && !st.calm) for(const e of [.32, .58, .84]) st.puff(x0 + w * e, G + h * .02, z - next * .1, h * .62, [1, .90, .50], .14 + .08 * Math.sin(st.t * 3), 3);
     }
     return {

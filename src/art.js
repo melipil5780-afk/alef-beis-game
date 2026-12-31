@@ -3,6 +3,7 @@
  * A picture says what the Hebrew word means before the English does. Kosher animals only,
  * and nothing frightening. */
 import { wordOf, KOMETZ, bare, nekOf } from "./letters.js";
+import { shape } from "./shapes.js";
 
 /* A letter with its nekudah is there to be read, so it has no word and no picture */
 export const wordFor = c => { const w = c.length > 1 ? null : wordOf(c); return w ? w[0] : null; };
@@ -52,15 +53,13 @@ export const HUES = [4, 28, 145, 205, 268, 328];
 export const deep = hue => hue > 90 && hue < 170 ? .70 : 1;
 export const anyHue = () => HUES[Math.floor(Math.random() * HUES.length)];
 
-/* Hebrew letters are a little lower than capitals, so they are drawn a little bigger. Measured
-   from the lettering itself: the top is 65 above the line, and ך ן ף ץ ק go 23 below it. */
-export const LETTERING = '"Baloo 2","Arial Hebrew",Arial,sans-serif';
+/* The letters are drawn too, in shapes.js, the way a siddur prints them. The top of one is 65 above the line it stands on, and
+   ך ן ף ץ ק go 23 below it. `size` is how big that is: half of it is a letter half as big */
 export const GLYPH = { w: 100, h: 130, x: 50, y: 112, size: 122 };
-export const font = (px = GLYPH.size) => `800 ${px}px ${LETTERING}`;
 /* where the eyes sit across: lamed's neck and the open side of a beis are left clear */
 const EYES_AT = { "ל": 63, "\uFB31": 45, "ב": 45, "ר": 46, "ך": 46 };
 /* ---------- the nekudos ----------
- * The letters are the device's own lettering, and the nekudos are drawn here. In lettering they are
+ * The nekudos are drawn here. In print they are
  * specks, and which speck it is is all there is to learn: telling the nekudos that look alike apart is
  * what holds children up in Hebrew (Ravid and Haimowitz, 2006). So a patach is two thirds as wide as
  * the letter, a kometz is a patach with something hanging from it that can't be missed, and they are the
@@ -78,101 +77,83 @@ const R = 6.5, BELOW = {
 };
 /* Below the line: drawn that much higher, and they stand on what hangs down, so no feet.
    A nekudah hangs below too: the letter hops up to make room for it. Yud floats, as yuds do. */
-const HANGS = "קךןףץ", DROP = 20, LIFT = 25, SMALL = .76;
+const HANGS = "קךןףץ", DROP = 20, LIFT = 25, SMALL = .80;
 export const under = ch => !!BELOW[nekOf(ch)];
 const hangs = ch => under(ch) || HANGS.includes(bare(ch));
 /* Beside others they all stand on one line, as they do in a siddur, and what hangs down hangs down. `among` is "row" where all of
    them have the same nekudah, and "line" where each has its own */
 export const lineOf = (ch, among) => GLYPH.y - (among === "line" || under(ch) ? LIFT : among || !hangs(ch) ? 0 : DROP);
-/* how far a letter reaches to the left and the right of where it is written, and how high */
-let pen = null; const seen = new Map();
-function reach(c){
-  if(seen.has(c)) return seen.get(c); let v = { l: 28, r: 28, top: 65 };
-  if(typeof document !== "undefined" && document.createElement){ pen = pen || document.createElement("canvas").getContext("2d"); pen.font = font(); pen.textAlign = "center"; const m = pen.measureText(c); if(m.actualBoundingBoxAscent) v = { l: m.actualBoundingBoxLeft, r: m.actualBoundingBoxRight, top: m.actualBoundingBoxAscent }; }
-  seen.set(c, v); return v;
-}
-/* The dot that makes a veis a beis and a sin a shin comes with the lettering, and is as small there as a nekudah: here it
-   is drawn over again, bigger. Where it is, is measured, for no two devices have the same lettering: it is the smaller of the
-   two pieces the letter is made of. In a pei there is no room for it: it was squeezed in between the curl and the back, and
-   ran together with them, so that it might as well have been a fei. There it moves a hair to where there is most room, and what is
-   still in its way is cut out of the letter: `cut`, a ring of nothing round the dot. `big` is for something small, where every bit counts */
-const DOTTED = "\uFB31\uFB3B\uFB44\uFB4A\uFB2A\uFB2B", bold = new Map(), ROOMY = [[6.4, 3], [7.8, 2.4]], TIGHT = [[6.1, 3.3], [6.9, 3.7]];
-function dotOf(c){
-  if(!DOTTED.includes(c)) return null; if(bold.has(c)) return bold.get(c); let out = null;
-  if(typeof document !== "undefined" && document.createElement){
-    const k = 1.5, W = 100 * k, H = 130 * k, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d", { willReadFrequently: true });
-    if(g && g.getImageData){
-      g.scale(k, k); g.font = font(); g.textAlign = "center"; g.fillText(c, GLYPH.x, GLYPH.y - 25); const a = g.getImageData(0, 0, W, H).data, on = i => a[i * 4 + 3] > 127, piece = new Uint8Array(W * H), all = [];
-      for(let i = 0; i < W * H; i++) if(on(i) && !piece[i]){ const n = all.length + 1, todo = [i], own = []; piece[i] = n; while(todo.length){ const j = todo.pop(); own.push(j); for(const q of [j - 1, j + 1, j - W, j + W]) if(q >= 0 && q < W * H && on(q) && !piece[q]){ piece[q] = n; todo.push(q); } } all.push(own); }
-      const dot = all.filter(p => p.length > 12).sort((p, q) => p.length - q.length)[0];
-      if(dot && all.length > 1 && dot.length < W * H * .02){
-        const rest = all.filter(p => p !== dot).flat().map(i => [i % W + .5, Math.floor(i / W) + .5]), room = (x, y) => { let n = 1e9; for(const [p, q] of rest) n = Math.min(n, (p - x) ** 2 + (q - y) ** 2); return Math.sqrt(n) / k; };
-        let x = dot.reduce((s, i) => s + i % W, 0) / dot.length + .5, y = dot.reduce((s, i) => s + Math.floor(i / W), 0) / dot.length + .5, near = room(x, y), far = 0; const tight = near < ROOMY[0][0] + ROOMY[0][1];
-        if(tight){ const [X, Y] = [x, y]; for(let dx = -4; dx <= 4; dx += .5) for(let dy = -4; dy <= 4; dy += .5){ if(Math.hypot(dx, dy) > 4) continue; const n = room(X + dx * k, Y + dy * k) - Math.hypot(dx, dy) * .12; if(n > near){ near = n; x = X + dx * k; y = Y + dy * k; far = Math.hypot(dx, dy); } } }      /* and the lettering's own little one goes with what is cut away */
-        const own = Math.sqrt(dot.length / Math.PI) / k, [usual, big] = (tight ? TIGHT : ROOMY).map(([r, air]) => tight ? [r, Math.max(r + air, far + own + .5)] : [Math.max(own, Math.min(r, near - air)), 0]); out = { x: x / k - GLYPH.x, y: y / k - GLYPH.y + 25, usual, big };
-      }
-    }
-  }
-  bold.set(c, out); return out;
-}
+/* how far a letter reaches to the left and the right of where it is written, how high, and how far down (yud's end is over the line) */
+const reach = c => shape(c) || { l: 28, r: 28, top: 65, low: 0 };
+/* The dot that makes a veis a beis and a sin a shin is as small in print as a nekudah. Here it is bigger, and `big` for something
+   small, where every bit counts. The letters are drawn with room for it, a pei too: there it is squeezed in between the curl and the
+   back in most print, runs together with them, and might as well be a fei */
+const DOT = [6.4, 7.6];
+const OVER = { "ו": 3, "ד": 4, "ר": 4, "ע": 4 };
 /* On something small, a bubble or the side of a wagon, the nekudah is the smallest thing there is to see, and the one
    thing he is asked about. There it is drawn a quarter as big again, and a bar that much thicker still, with
    more air above it, or it runs together with the bottom of a beis: `big`. A lamed is so tall that it is written smaller there, and its
    nekudah with it: that one is made up for. */
 const BIG = 1.25, bigFor = c => c === "ל" ? BIG * 1.13 : BIG, THICK = 1.2, DEEP = Math.max(...Object.values(BELOW).flat().map(m => m.length === 3 ? m[1] + m[2] : m[1] + Math.max(m[3], m[4])));
-/* What there is to draw, in the picture friend() is drawn in: { type: [{ ch, x, y, size, sign }], marks: [dots and bars], own, cut }.
-   `sign` is a letter that belongs to the nekudah: the vov of a shuruk. `own` is the letter's own dot, if it has one, and `cut` how far
-   round it the letter is cut away, if it is */
-export function layout(ch, big = false, among){ const l = lay(ch, big, among), t = l.type[0], d = dotOf(t.ch), k = t.size / GLYPH.size; [l.own, l.cut] = d ? [[[t.x + d.x * k, t.y + d.y * k, (big ? d.big : d.usual)[0] * k]], (big ? d.big : d.usual)[1] * k] : [[], 0]; return l; }
+/* What there is to draw, in the picture friend() is drawn in: { type: [{ ch, x, y, size, sign }], marks: [dots and bars], own }.
+   `sign` is a letter that belongs to the nekudah: the vov of a shuruk. `own` is the letter's own dot, if it has one */
+export function layout(ch, big = false, among){ const l = lay(ch, big, among), t = l.type[0], d = shape(t.ch)?.dot, k = t.size / GLYPH.size; l.own = d ? [[t.x + d[0] * k, t.y + d[1] * k, DOT[+big] * k]] : []; return l; }
 function lay(ch, big, among){
   const c = bare(ch), id = nekOf(ch), g = big ? bigFor(c) : 1, y = lineOf(ch, among) - (big && under(ch) ? 1 : 0), at = (list, x, yy) => list.map(([a, b, ...m]) => [a * g + x, b * g + yy + (big && m.length > 1 ? 2.5 : 0), ...m.map((v, i) => v * g * (big && m.length > 1 && i === 1 ? THICK : 1))]);
   if(!id) return { type: [{ ch: c, x: GLYPH.x, y, size: GLYPH.size }], marks: [] };
-  if(id === "shuruk"){      /* the two of them side by side, and small enough for that */
-    const L = reach(c), V = reach("ו"), k = SMALL, gap = 6, dot = 16 * g, wide = (L.l + L.r + V.l + V.r) * k + gap + dot, left = GLYPH.x - wide / 2 - (c === "ל" && !big ? 5 : 0), vx = left + dot + V.l * k;
-    return { type: [{ ch: c, x: left + wide - L.r * k, y, size: GLYPH.size * k }, { ch: "ו", x: vx, y, size: GLYPH.size * k, sign: true }], marks: [[left + 5 * g, y - V.top * k * .52, (R - .6) * g]] };
+  if(id === "shuruk"){      /* the two of them side by side, and small enough for that. The dot stands under the head of the vov, close to its leg */
+    const L = reach(c), V = reach("ו"), k = SMALL, gap = 6, r = (R - .6) * g, leg = 1.95 * k + 4 + r, over = Math.max(0, leg + r - V.l * k), wide = (L.l + L.r + V.l + V.r) * k + gap + over, left = GLYPH.x - wide / 2, vx = left + over + V.l * k;
+    return { type: [{ ch: c, x: left + wide - L.r * k, y, size: GLYPH.size * k }, { ch: "ו", x: vx, y, size: GLYPH.size * k, sign: true }], marks: [[vx - leg, y - 35.5 * k, r]] };
   }
-  if(id === "cholam"){ const L = reach(c), r = (R + .5) * g, more = r - 5.8; return { type: [{ ch: c, x: GLYPH.x, y, size: GLYPH.size }], marks: [[c === "\uFB2B" ? GLYPH.x - L.l - 14 - more : Math.max(5, GLYPH.x - L.l - (c === "ל" ? 10 : THIN.includes(c) ? 5 : 2)) - more, y - 65 - (c === "ל" ? 6 : 9) - more, r]] }; }
+  /* over the letter on the left, clear of the tip of its head. A lamed's neck is in the way there: beside it. A sin has its own dot there: beside that */
+  if(id === "cholam"){ const L = reach(c), r = (R + .5) * g, more = r - 7; return { type: [{ ch: c, x: GLYPH.x, y, size: GLYPH.size }], marks: [[c === "\uFB2B" ? GLYPH.x + shape(c).dot[0] - DOT[+big] - r - 4 : Math.max(8, GLYPH.x - L.l - (c === "ל" ? 11 : 5)) - more, y - (c === "ל" ? 72 : 78) - more, r]] }; }
   /* a kuf's leg hangs down on the left: the nekudah goes under its roof, beside it, and a bar is shorter there so that it doesn't
-     touch the leg. An ayin's tail hangs down too, a little */
+     touch the leg. Where a letter stands on one leg, on its right side, it goes a little that way, as in a siddur */
   const kuf = c === "ק", list = kuf ? BELOW[id].map(m => m.length === 3 ? m : [m[0] * .8, m[1], m[2] * .8, ...m.slice(3)]) : BELOW[id], flat = list[0].length > 3;
-  return { type: [{ ch: c, x: GLYPH.x, y, size: GLYPH.size }], marks: at(list, GLYPH.x + (kuf ? (big ? 16 : 11) + (id === "kubutz" ? 8 : flat ? 2 : 0) : c === "ע" ? 8 : 0), y + (c === "ע" ? 10.5 : 8)) };
+  return { type: [{ ch: c, x: GLYPH.x, y, size: GLYPH.size }], marks: at(list, GLYPH.x + (kuf ? (big ? 17 : 13) + (id === "kubutz" ? 7 : flat ? 1 : 0) : OVER[c] || 0), y + 8) };
 }
 /* The room a big one takes, with whichever nekudah might hang there: so a row of them stands on one line. And how to
    fit it into a space, w by h or a ring of radius `ring`, with its middle at 0, 0: translate(x, y) scale(u) */
 function room(ch){
-  const { type, marks } = layout(ch, true), b = [99, 199, 0, 0], add = (l, t, r, d) => { b[0] = Math.min(b[0], l); b[1] = Math.min(b[1], t); b[2] = Math.max(b[2], r); b[3] = Math.max(b[3], d); };
-  for(const l of type){ const r = reach(l.ch), k = l.size / GLYPH.size; add(l.x - r.l * k, l.y - r.top * k, l.x + r.r * k, l.y + (HANGS.includes(l.ch) ? 23 * k : 0)); }
-  for(const [x, y, w, h, s] of marks) h == null ? add(x - w, y - w, x + w, y + w) : add(x, y, x + w, y + Math.max(h, s));
+  const { type, marks, own } = layout(ch, true), b = [99, 199, 0, 0], add = (l, t, r, d) => { b[0] = Math.min(b[0], l); b[1] = Math.min(b[1], t); b[2] = Math.max(b[2], r); b[3] = Math.max(b[3], d); };
+  for(const l of type){ const r = reach(l.ch), k = l.size / GLYPH.size; add(l.x - r.l * k, l.y - r.top * k, l.x + r.r * k, l.y + r.low * k); }
+  for(const [x, y, w, h, s] of [...own, ...marks]) h == null ? add(x - w, y - w, x + w, y + w) : add(x, y, x + w, y + Math.max(h, s));
   if(under(ch)) add(50, 50, 50, type[0].y + 8 + DEEP * bigFor(bare(ch))); return b;
 }
 export function sits(ch, { w, h, ring, most = 9 }){
   const [l, t, r, d] = room(ch), u = Math.min(most, ring ? ring / Math.hypot((r - l) / 2, (d - t) / 2) : Math.min(w / (r - l), h / (d - t))); return { u, x: -(l + r) / 2 * u, y: -(t + d) / 2 * u };
 }
-/* in a bubble whose radius is 100: as big as goes in, and no bigger than a letter by itself is there */
-export const inBubble = ch => sits(ch, { ring: 81, most: 1.33 });
+/* in a bubble whose radius is 100: as big as goes in, and none bigger than the rest of them, or a yud is as big as a long nun */
+const ROUND = { ring: 82, most: 1.6 };
+export const inBubble = ch => sits(ch, ROUND);
 /* how far down its picture the ground is: under its feet, or under the lowest dot that hangs there, or that dot stands in the grass */
-export const stands = ch => under(ch) ? bare(ch) === "ע" ? 1.015 : .995 : .97;
+export const stands = ch => under(ch) ? .995 : .97;
 /* the middle of all of it, up and down: for a letter painted on something */
 export const middle = ch => lineOf(ch) - 32 + (under(ch) ? 19 : nekOf(ch) === "cholam" ? -5 : nekOf(ch) === "shuruk" ? 8 : 0);
 /* the shape of a dot or a bar, for a picture and for a canvas */
 const shapes = marks => marks.map(m => m.length === 3 ? `<circle cx="${m[0]}" cy="${m[1]}" r="${m[2]}"/>` : `<path d="${bar(m)}"/>`).join("");
 const bar = ([x, y, w, h, s]) => `M${x} ${y}h${w}v${h}${s ? `h${(h - w) / 2}v${s - h}h${-h}v${h - s}h${(h - w) / 2}` : `h${-w}`}z`;
-/* The letter and its nekudah, as they go inside a picture. `more` is the colours. Where there is something cut out round its own dot,
-   one with a white edge has white there, and in plain writing it is a hole, with whatever it is written on showing through */
-let made = 0;
+/* one letter: its outline, where it is written and as big as it is there */
+const two = v => +v.toFixed(2), sized = new Map();
+const outline = (c, k) => { const id = c + k; if(!sized.has(id)) sized.set(id, k === 1 ? shape(c).d : shape(c).d.replace(/-?[\d.]+/g, n => two(n * k))); return sized.get(id); };
+const typed = (l, more = "") => `<path class="ch" transform="translate(${two(l.x)} ${two(l.y)})" d="${outline(l.ch, l.size / GLYPH.size)}" ${more}/>`;
+/* a word, on the side of a tank: its middle at x, on the line y, `high` from there to the top */
+export function word(text, x, y, high, more = ""){ const k = high / 65, gap = 7 * k, all = [...text].map(c => [c, (shape(c).l + shape(c).r) * k]); let at = x + (all.reduce((s, a) => s + a[1], 0) + gap * (all.length - 1)) / 2;
+  return all.map(([c, w]) => { at -= w; const l = typed({ ch: c, x: at + shape(c).l * k, y, size: GLYPH.size * k }, more); at -= gap; return l; }).join(""); }
+/* The letter and its nekudah, as they go inside a picture. `more` is the colours */
 const written = (ch, more = "", big = false, under = more, among) => {
-  const { type, marks, own, cut } = layout(ch, big, among), t = (l, hole = "") => `<text x="${l.x}" y="${l.y}" font-size="${l.size}" text-anchor="middle" ${l.sign ? under : more}${hole}>${l.ch}</text>`, edge = /stroke="#fff"/.test(more), id = cut && !edge ? "hole" + ++made : "", [x, y] = own[0] || [], ring = `M${x - cut} ${y}a${cut} ${cut} 0 1 0 ${2 * cut} 0a${cut} ${cut} 0 1 0 ${-2 * cut} 0z`;
-  return `<g class="let">${id ? `<mask id="${id}" maskUnits="userSpaceOnUse" x="-60" y="-60" width="260" height="260"><path d="M-60-60h260v260h-260z" fill="#fff"/><path d="${ring}"/></mask>` : ""}${type.filter(l => !l.sign).map(l => t(l, id ? ` mask="url(#${id})"` : "")).join("")}${cut && edge ? `<path d="${ring}" fill="#fff"/>` : ""}${own.length ? `<g ${more.replace(/ ?(stroke|paint)[\w-]*="[^"]*"/g, "")}>${shapes(own)}</g>` : ""}</g>${marks.length ? `<g class="mark" ${under}>${type.filter(l => l.sign).map(l => t(l)).join("")}${shapes(marks)}</g>` : ""}`; };
+  const { type, marks, own } = layout(ch, big, among);
+  return `<g class="let">${type.filter(l => !l.sign).map(l => typed(l, more)).join("")}${own.length ? `<g ${more.replace(/ ?(stroke|paint)[\w-]*="[^"]*"/g, "")}>${shapes(own)}</g>` : ""}</g>${marks.length ? `<g class="mark" ${under}>${type.filter(l => l.sign).map(l => typed(l)).join("")}${shapes(marks)}</g>` : ""}`; };
 /* A letter, with or without its nekudah, as a picture in the colour of the writing round it: on a bubble, a card, a sign.
    `wide` is the room there is for it, where a letter has 100. A cholam is out on the left, on a sin so far out that it was off its card:
    that one moves over, and beside others (`among`) they all do, or the dot is as near to the next one as to its own */
 export const sign = (ch, big = false, among, wide = 100) => { const left = 50 - wide / 2 - (nekOf(ch) !== "cholam" ? 0 : bare(ch) === "\uFB2B" ? 10 : among ? 5 : 0);
-  return `<svg class="sign" viewBox="${left} ${big ? `2 ${wide} 132` : `0 ${wide} ${GLYPH.h}`}" aria-hidden="true">${written(ch, `fill="currentColor"`, big, undefined, among)}</svg>`; };
+  return `<svg class="sign" data-ch="${ch}" viewBox="${left} ${big ? `2 ${wide} 132` : `0 ${wide} ${GLYPH.h}`}" aria-hidden="true">${written(ch, `fill="currentColor"`, big, undefined, among)}</svg>`; };
 /* the same on a card in a row of cards: with room at either side, for a shuruk is as wide as that */
 export const onCard = (ch, among = "line") => sign(ch, false, among, 114);
 /* The same, as big as goes into a space: in a drawing with its middle at 0, 0, or by itself in a ring or a square */
 export const fitted = (ch, space, more = `fill="currentColor"`) => { const p = sits(ch, space), n = v => +v.toFixed(4); return `<g transform="translate(${n(p.x)} ${n(p.y)}) scale(${n(p.u)})">${written(ch, more, true)}</g>`; };
-const small = (ch, round) => `<svg class="sign small" viewBox="-100 -100 200 200" aria-hidden="true">${fitted(ch, round ? { ring: 81, most: 1.33 } : { w: 176, h: 176, most: 1.7 })}</svg>`;
+const small = (ch, round) => `<svg class="sign small" data-ch="${ch}" viewBox="-100 -100 200 200" aria-hidden="true">${fitted(ch, round ? ROUND : { w: 176, h: 176, most: 1.7 })}</svg>`;
 /* A nekudah by itself, in a box of 100, with an empty tile where the letter goes. Without the tile a cholam and a chirik
    would both be one dot. { tile: [x, y, size], type, marks } */
 export function alone(id){
@@ -181,28 +162,29 @@ export function alone(id){
   if(id === "shuruk") return { tile: [51, 26, 44], type: [{ ch: "ו", x: 33, y: 71, size: 66, sign: true }], marks: [[13, 47, 7.5]] };
   return { tile: [28, 10, 44], type: [], marks: BELOW[id].map(m => m.length === 3 ? [m[0] * k + 50, m[1] * k + 60, m[2] * k] : [m[0] * k + 50, m[1] * k + 60, ...m.slice(2).map(v => v * k)]) };
 }
-export const nekudah = (id, tile = true) => { const a = alone(id), [x, y, s] = a.tile; return `<svg class="nekudah" viewBox="0 0 100 100" aria-hidden="true">${tile ? `<rect class="tile" x="${x}" y="${y}" width="${s}" height="${s}" rx="9"/>` : ""}<g class="sign">${a.type.map(l => `<text x="${l.x}" y="${l.y}" font-size="${l.size}" text-anchor="middle">${l.ch}</text>`).join("")}${shapes(a.marks)}</g></svg>`; };
+export const nekudah = (id, tile = true) => { const a = alone(id), [x, y, s] = a.tile; return `<svg class="nekudah" viewBox="0 0 100 100" aria-hidden="true">${tile ? `<rect class="tile" x="${x}" y="${y}" width="${s}" height="${s}" rx="9"/>` : ""}<g class="sign">${a.type.map(l => typed(l)).join("")}${shapes(a.marks)}</g></svg>`; };
 /* On the train: a letter by itself is painted on the side of its wagon. One with a nekudah has a board of its own, light, with dark
    writing, from the rim nearly down to the rails: on the paint a segol was three specks. The wheels move out for it. */
 export const BOARD = { x: 50, y: 31.5, w: 54, h: 56, wheel: 33, on: { w: 47, h: 50, most: .52 } };
 export const onBoard = ch => nekOf(ch) === "cholam" ? { ...BOARD.on, w: 45 } : BOARD.on;      /* its dot is out in the corner, and the corners are round */
-/* on a bubble (round) and in the row: always a picture, as big as goes in, with its own dot the big one. In plain lettering the dot of
-   a kof was a speck there. And on the side of a flat wagon: `size` high, on the line y, its middle at x */
+/* on a bubble (round) and in the row: always a picture, as big as goes in, with its own dot the big one. And on the side of a flat wagon: `size` high, on the line y, its middle at x */
 export const print = (el, ch, round = false) => { el.innerHTML = ch ? small(ch, round) : ""; };
 export const onWagon = (ch, x, y, size, more) => { const k = size / GLYPH.size; return `<g transform="translate(${x - GLYPH.x * k} ${y - GLYPH.y * k}) scale(${k})">${written(ch, more, false, more, "row")}</g>`; };
 /* The same on a canvas, which is how the stage reads its letters. `nek: false` leaves the nekudah out, and `fat` makes
    all of it that much wider. `big`: with the nekudah as it is on something small */
+const paths = new Map(), path = c => { if(!paths.has(c)) paths.set(c, new Path2D(shape(c).d)); return paths.get(c); };
 export function ink(g, ch, nek = true, fat = 0, big = false){
-  const { type, marks, own, cut } = layout(ch, big); g.textAlign = "center"; g.textBaseline = "alphabetic"; g.lineJoin = "round"; g.lineWidth = fat;
-  for(const l of type) if(nek || !l.sign){ g.font = font(l.size); if(fat) g.strokeText(l.ch, l.x, l.y); g.fillText(l.ch, l.x, l.y); }
-  if(cut > fat / 2){ g.save(); g.globalCompositeOperation = "destination-out"; g.beginPath(); g.arc(own[0][0], own[0][1], cut - fat / 2, 0, 6.2832); g.fill(); g.restore(); }      /* what is written here is all there is on it */
-  for(const m of nek ? own.concat(marks) : own){ g.beginPath(); if(m.length === 3) g.arc(m[0], m[1], m[2], 0, 6.2832); else { const [x, y, w, h, s] = m; g.rect(x, y, w, h); if(s) g.rect(x + (w - h) / 2, y + h - 1, h, s - h + 1); } if(fat) g.stroke(); g.fill(); }
+  if(!shape(bare(ch))){ g.font = `800 ${GLYPH.size * .72}px "Baloo 2",sans-serif`; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillText(ch, GLYPH.x, GLYPH.y); return; }      /* the 7, 7 and 0 of 770 */
+  const { type, marks, own } = layout(ch, big); g.lineJoin = "round";
+  for(const l of type) if(nek || !l.sign){ const k = l.size / GLYPH.size; g.save(); g.translate(l.x, l.y); g.scale(k, k); if(fat){ g.lineWidth = fat / k; g.stroke(path(l.ch)); } g.fill(path(l.ch)); g.restore(); }
+  g.lineWidth = fat; for(const m of nek ? own.concat(marks) : own){ g.beginPath(); if(m.length === 3) g.arc(m[0], m[1], m[2], 0, 6.2832); else { const [x, y, w, h, s] = m; g.rect(x, y, w, h); if(s) g.rect(x + (w - h) / 2, y + h - 1, h, s - h + 1); } if(fat) g.stroke(); g.fill(); }
 }
 /* The eyes look over the top of it: the shape he is learning is never covered. The thin ones have
    theirs right above; a shin's look out between its dot and its head. */
 const THIN = "יוזן";
-const eyesUp = ch => (nekOf(ch) === "shuruk" ? 53 : THIN.includes(bare(ch)) ? 33 : 39) - (GLYPH.y - lineOf(ch));
+const eyesUp = ch => (nekOf(ch) === "shuruk" ? 51.5 : THIN.includes(bare(ch)) ? 32 : 36.5) - (GLYPH.y - lineOf(ch));
 
+let worn = 0;
 /* They make room for a cholam, and go in between when there is a dot on either side: with a shin's own dot behind the
    eyes, a shin with a cholam is a sin. Beside the vov of a shuruk they keep off the vov, and off a lamed's neck */
 function eyesAt(ch){
@@ -211,6 +193,8 @@ function eyesAt(ch){
   const from = Math.max(...dots.filter(d => d[0] < 50).map(d => d[0] + d[2] + 27), ...clear, 0), to = Math.min(...dots.filter(d => d[0] >= 50).map(d => d[0] - d[2] - 27), 100), e = (EYES_AT[c] || 50) + (id === "cholam" ? THIN.includes(c) ? 20 : 13 : id === "shuruk" ? 9 : 0);
   return +(from > to ? (from + to) / 2 : Math.max(from, Math.min(to, e))).toFixed(1);
 }
+/* and the feet are under its own legs: a daled's under its one leg, on the right */
+const feetAt = ch => { const t = layout(ch).type[0], k = t.size / GLYPH.size; return (shape(t.ch)?.feet || [-14, 14]).map(x => +(t.x + x * k).toFixed(1)); };
 export function friend(ch, hue = anyHue(), suit = null){
   const id_ = nekOf(ch), e = eyesAt(ch), up = eyesUp(ch);
   const eye = x => `<g class="eye"><circle cx="${x}" cy="${up}" r="11.5" fill="#fff" stroke="#332e27" stroke-width="2"/>
@@ -218,13 +202,12 @@ export function friend(ch, hue = anyHue(), suit = null){
   /* the nekudah is a deep shade of the letter's own colour, so it is seen at once: an orange dot on white was the faintest thing there */
   const colour = (c, l) => `fill="hsl(${hue} ${c} ${Math.round(l * deep(hue))}%)" stroke="#fff" stroke-width="7" stroke-linejoin="round" paint-order="stroke"`;
   /* its costume, if this one is to have one: see costume.js and dress() */
-  const id = "cut" + (suit ? ++made : ""), letter = `x="${GLYPH.x}" y="${lineOf(ch)}" font-size="${GLYPH.size}" text-anchor="middle"`;
+  const id = "cut" + (suit ? ++worn : ""), letter = suit && typed({ ch, x: GLYPH.x, y: lineOf(ch), size: GLYPH.size });
   return `<svg class="friend${suit?.face ? " faced" : ""}${suit?.feet === false ? " barefoot" : ""}" data-ch="${ch}" viewBox="0 0 ${GLYPH.w} ${GLYPH.h}" aria-hidden="true">
-    ${hangs(ch) || ch === "י" ? "" : `<g class="feet"><ellipse cx="37" cy="120" rx="12" ry="6.5" fill="hsl(${hue} 60% 32%)"/>
-    <ellipse cx="65" cy="120" rx="12" ry="6.5" fill="hsl(${hue} 60% 32%)"/></g>`}
+    ${hangs(ch) || bare(ch) === "י" ? "" : `<g class="feet">${feetAt(ch).map(x => `<ellipse cx="${x}" cy="120" rx="12" ry="6.5" fill="hsl(${hue} 60% 32%)"/>`).join("")}</g>`}
     ${suit ? `<g class="suit">${suit.under}</g>` : ""}
     ${written(ch, colour("74%", 47), false, colour("84%", 26))}
-    ${suit ? `<clipPath id="${id}"><text ${letter}>${ch}</text></clipPath><g class="suit"><g clip-path="url(#${id})">${suit.paint}</g>${suit.over}</g>` : ""}
+    ${suit ? `<clipPath id="${id}">${letter}</clipPath><g class="suit"><g clip-path="url(#${id})">${suit.paint}</g>${suit.over}</g>` : ""}
     <g class="eyes">${eye(e - 12.5)}${eye(e + 12.5)}</g>
     <path class="shut" d="M${e - 21} ${up}q8.500 8 17 0M${e + 4} ${up}q8.500 8 17 0" fill="none" stroke="#332e27" stroke-width="4" stroke-linecap="round"/></svg>`;
 }
@@ -243,7 +226,7 @@ export function jiggle(el, reduced){
 
 /* The same friend with its nekudah, or without it again. `ch` says which one; a letter by itself gets a kometz */
 export function point(svg, ch, on){
-  const hue = /hsl\((\d+)/.exec(svg.querySelector("text").getAttribute("fill"))[1], t = document.createElement("div");
+  const hue = /hsl\((\d+)/.exec(svg.querySelector(".ch").getAttribute("fill"))[1], t = document.createElement("div");
   const c = !on ? bare(ch) : ch.length > 1 ? ch : ch + KOMETZ; t.innerHTML = friend(c, +hue); svg.innerHTML = t.firstElementChild.innerHTML; svg.dataset.ch = c; svg._3d = null;
 }
 

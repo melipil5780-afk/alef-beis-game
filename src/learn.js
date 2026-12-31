@@ -125,16 +125,24 @@ export const withNekudos = set => { const l = set.filter(c => !ENDS.includes(c))
    find it and one to feed it). */
 export function bySound(s, c){
   const { box, right, wrong } = card(s.hist, c);
-  return vowels(s, c) && box >= SOUND && (box < APART || (right + wrong) % 2 === 1);
+  return s.kometz !== false && vowels(s, c) && box >= SOUND && (box < APART || (right + wrong) % 2 === 1);
 }
-/* And before that he hears it. From the very first time he finds a letter she also reads it to
-   him with its kometz, every other time, taking turns with its word. Only to listen to: she
-   doesn't ask for it that way until SOUND. In Hebrew a letter together with its vowel is the
-   piece that children take hold of soonest (Share and Blum, 2005; Levin and others, 2006, where
-   children taught the names came out with "bo" and not "b"), and it is how Alef-Beis is taught.
-   Until 24 December 2026 the first four letters, which come without a parcel, were only ever
-   named in three of the four games. Call it once his answer has been counted. */
-export const hears = (s, c) => { if(c.length > 1) return false; const { box, seen } = card(s.hist, c); return vowels(s, c) && box < SOUND && seen % 2 === 1; };
+/* And before that he hears it. Once he finds a letter by ear she also reads it to him with its
+   kometz, every other time, taking turns with its word. Only to listen to: she doesn't ask for it
+   that way until SOUND. In Hebrew a letter together with its vowel is the piece that children take
+   hold of soonest (Share and Blum, 2005; Levin and others, 2006, where children taught the names
+   came out with "bo" and not "b").
+
+   But not before he knows the letter by itself. The letters by themselves, the nekudos by themselves,
+   and only after that the two together: so the Rebbe explained the way it has always been taught (30
+   Menachem Av 5742; docs/teaching-model.md, 6k). From 24 to 31 December 2026 he heard "Kometz Beis,
+   bo" the first time he ever met a beis. The kometz says who it is in the siddur (blast.js), or comes by parcel to
+   somebody who doesn't go there (kometzDue). Until then (`s.kometz` is false) no letter is read to him with it, or asked that way,
+   in any game. Call it once his answer has been counted. */
+export const hears = (s, c) => { if(c.length > 1) return false; const { box, seen } = card(s.hist, c); return s.kometz !== false && vowels(s, c) && box >= EAR && box < SOUND && seen % 2 === 1; };
+/* The siddur is where a letter and its nekudah come together: so only for letters he already finds by ear. joins(): those,
+   once there are two of them, or null. While it is null and he has never been there, the path doesn't lead there yet */
+export const joins = s => { const l = withNekudos(s.set).filter(c => card(s.hist, c).box >= EAR); return l.length > 1 ? l : null; };
 /* The letters to put next to it: at most choices() of them in all. Ones that read the same
    with a kometz (tes and tof) are never up together when she asks that way. Before he is ready
    to tell lookalikes apart those keep away, and so do names that sound alike (beis, veis).
@@ -184,6 +192,10 @@ const OWED = 10, LOOKS = 2, THIRD = 1 / 3;
  * he could learn instead of the letter. test/fair.test.mjs keeps it so.
  *
  * `all` says how many of one there are, `near` how many of those he can still get to, and `live` that she has asked. */
+/* And how low a bubble still has to be to count as one he can get to. By the time it floats off, the next with that letter must be there, whole: so the
+   bigger they are for the screen, the sooner. Until 31 December 2026 it was the top third on every screen, and on a computer or a phone on its side
+   there was now and then (twice in a hundred questions) only one letter up. `beat`: how long it can take till the next one sets off, in seconds */
+export const inReach = ({ y, r, vy }, high, beat) => y > Math.max(high * .3, r * 3.1 + vy * beat);
 const CLEAR = .15;      /* clear on purpose. More turn out clear once there are enough letters up */
 export function riser({ target, group, live }, all, near, rnd = Math.random){
   const one = l => l[Math.floor(rnd() * l.length)]; if(live && !near(target)) return target;
@@ -292,10 +304,14 @@ export function helped(s, c){
 
 /* ---------- when new letters come ----------
  *
- * The first four, alef, beis, gimmel and daled, are simply there: he taps a game and it is the game. They used to come
- * by parcel too, two before his very first game and one before each of the next, and it
- * was all parcels and no playing. He meets them by matching what he sees (Meeting it, in
- * LEVELS), so nothing is asked that he can't answer. After that he sets the pace:
+ * On his very first day there are two, and nothing is asked. Alef lies in the honey (honey.js), and she says who it is, and
+ * then Beis the same way. After that he plays, with just those two. Gimmel and daled come by parcel, each with its own hello:
+ * as soon as he has found the ones he has a few times, or the next day. Somebody of three was handed four letters at once
+ * until 31 December 2026, and the first he heard of three of them was a question. A few to begin with, and each new one in
+ * among the ones he knows, is what helped kindergartners who were behind to learn letter sounds from a computer (Volpe and
+ * others, 2011; DuBois, Volpe and Hemphill, 2014: small studies). Whoever is older starts with all four.
+ *
+ * After that he sets the pace:
  *   - usually one every other day that he plays (Piasta and Wagner's preschoolers got
  *     three or four a week), daily from four years old, if he finds it easy, or if he
  *     plays a lot (newDay);
@@ -308,12 +324,15 @@ export function helped(s, c){
  *     tapping anything used to be handed the whole alphabet that way.
  *
  * test/learn.test.mjs plays whole months. */
-export const START = AZ.slice(0, 4), START_SET = START.length;
+export const START = AZ.slice(0, 4), START_SET = START.length, FIRST = 2, FOUND = 2;      /* FOUND: this many times each, and the next of the first four may come */
 export const NEW_AT_ONCE = 4;
 export const MOST_NEW = 5;
 export const STUCK_AFTER = 5;
 export const isNew = (hist, c) => card(hist, c).box < SETTLED;
 export const learning = (hist, set) => set.filter(c => isNew(hist, c));
+/* Can he be asked to say it himself, before she does? Once he has found it by ear. With a nekudah: once he reads that letter
+   with its kometz, and finds that nekudah by ear */
+export const canSay = (s, c) => card(s.hist, bare(c)).box >= (c.length > 1 ? SOUND : EAR + 1) && (c.length < 2 || nekOf(c) === "kometz" || card(s.hist, nekOf(c)).box >= EAR + 1);
 export const every = s => form(s).how === "easy" ? 1 : stageOf(s.stage).every;
 
 /* How much he plays sets the pace too. A day he plays counts one, a day he plays a lot
@@ -358,7 +377,8 @@ export function queue(s){
   while(large.length || small.length){
     if(small.length && (since >= 2 || !large.length)){ mixed.push(small.shift()); since = 0; } else { mixed.push(large.shift()); since++; }
   }
-  return soon.filter(c => !s.set.includes(c) && !(s.off || []).includes(c) && !(s.missing || []).includes(c)).concat(mixed);
+  const first = mixed.filter(c => START.includes(c));      /* gimmel and daled before veis */
+  return soon.filter(c => !s.set.includes(c) && !(s.off || []).includes(c) && !(s.missing || []).includes(c)).concat(first, mixed.filter(c => !first.includes(c)));
 }
 export const upcoming = s => queue(s)[0] || null;
 
@@ -397,7 +417,7 @@ function nekTurn(s, rnd){
   return rnd() < (s.neks.some(id => isNew(s.hist, id)) ? .5 : .34);
 }
 /* "Which one is ba?": { ch: the reading, sound: true for the whole of it and "only" for how it reads, group }.
-   `same`: all of them the one letter, each with another nekudah (Blast off) */
+   `same`: all of them the one letter, each with another nekudah (the siddur) */
 export function reading(s, last = null, rnd = Math.random, { id = null, letters = ready(s), most = null, same = false } = {}){
   const have = neksOf(s), box = x => card(s.hist, x).box;
   if(!id){      /* the newest most of all, and otherwise whichever has waited longest */
@@ -491,35 +511,44 @@ export function nekWaits(s){
 }
 const askedNek = s => (s.nekSoon || []).find(id => !(s.neks || []).includes(id));
 export function nekArrival(s, anyDay = false){
-  const asked = askedNek(s), next = asked || nextNek(s); if(!next || s.sounds === false || doneToday(s) && !anyDay) return null;
+  const asked = askedNek(s), next = asked || nextNek(s); if(!next || s.sounds === false || s.kometz === false || doneToday(s) && !anyDay) return null;      /* the kometz is always the first */
   if(asked) return ready(s).length >= 3 ? next : null;
   if(s.auto === false || tooMuch(s) || tiredToday(s) || s.since < every(s) && !anyDay) return null;
   return nekWaits(s) ? null : next;
 }
+/* The kometz mostly says who it is in the siddur. Somebody who has his first letters, finds two of them by ear and still hasn't been there gets it by
+   parcel, the way the other nekudos come: he may love the tank and nothing else, and he should learn to read too */
+export const kometzDue = s => s.kometz === false && s.sounds !== false && s.since > 0 && !doneToday(s) && !tiredToday(s) && (s.set.length >= START_SET || s.auto === false) && !!joins(s);
 /* What is in the parcel today, if there is one: a letter a grown-up asked for, then a nekudah when it is time for one, or else the next letter */
-export const newcomer = s => { const c = arrival(s); return c && (s.soon || []).includes(c) ? c : nekArrival(s) || c; };
+export const newcomer = s => { const c = arrival(s); return c && (s.soon || []).includes(c) ? c : nekArrival(s) || (kometzDue(s) ? "kometz" : c); };
 export function joinNek(s, id){
+  if(id === "kometz") s.kometz = true;
   if(!neksOf(s).includes(id)) (s.neks || (s.neks = [])).push(id);
   s.nekSoon = (s.nekSoon || []).filter(x => x !== id); s.since = s.nekSince = 0; touched(s.hist, id);
 }
 
-/* The letters he starts with. Any a grown-up asked for still come by parcel. */
-export function begin(s){
-  const least = s.auto === false || (s.off || []).length ? 2 : START_SET;      /* fewer, if a grown-up took some out */
+/* The letters he starts with: FIRST of them for a little one, or all of START. Any a grown-up asked for still come by parcel. */
+export function begin(s, many = START_SET){
+  const least = s.auto === false || (s.off || []).length ? 2 : many;      /* fewer, if a grown-up took some out */
   const next = () => START.concat(queue(s)).find(c => !little(c) && !s.set.includes(c) && !(s.off || []).includes(c) && !(s.soon || []).includes(c));
   while(s.set.length < least && next()) s.set.push(next());
   return s;
 }
 
+/* Nobody has ever told him about any of his letters. Then it is Honey first: there she says who each of them is, and asks nothing */
+export const newborn = s => s.set.length > 0 && s.set.every(c => !card(s.hist, c).seen);
+
 /* The letter that should arrive right now, or null. `since` is how many new days he
    has played on since the last one came. */
 const doneToday = s => !!s.parcelDay && s.parcelDay === s.lastDay;
+const opening = (s, next) => s.set.length < START_SET && START.includes(next);      /* he is still on his way to the first four */
 export function arrival(s, anyDay = false){
   const next = upcoming(s);
   if(!next || (doneToday(s) && !anyDay)) return null;
   if((s.soon || []).includes(next)) return next;
   if(s.auto === false) return null;
   if(tooMuch(s) || tiredToday(s)) return null;
+  if(opening(s, next)) return s.since > 0 || s.set.every(c => card(s.hist, c).right >= FOUND) ? next : null;
   if(s.since >= STUCK_AFTER) return next;
   return s.since >= every(s) && learning(s.hist, s.set).length + (newNek(s) ? 2 : 0) < NEW_AT_ONCE ? next : null;
 }
@@ -544,7 +573,7 @@ export function plan(s){
   const next = upcoming(s);
   if(!next) return !s.small || az.every(c => s.set.includes(c)) ? "Every letter is in play." : "The Alef-Beis is in play. The others come as each letter they belong to is known.";
   const it = spell(next);
-  const sign = !(s.soon || []).includes(next) && nekArrival(s, true);
+  const sign = !(s.soon || []).includes(next) && (nekArrival(s, true) || (kometzDue(s) ? "kometz" : null));
   if(sign && arrival(s, true)) return it + " comes after " + nekName(sign) + ", which is next.";
   if(arrival(s)) return it + " will be waiting the next time a game is opened.";
   if(arrival(s, true)) return it + " comes the next day of play.";
@@ -553,6 +582,7 @@ export function plan(s){
   const busy = learning(s.hist, s.set).map(spell).concat((s.neks || []).filter(id => isNew(s.hist, id)).map(nekName)), late = days(STUCK_AFTER - s.since);
   if(form(s).how === "hard") return it + " is waiting, because it is hard just now. It comes when it gets easier.";
   if(tooMuch(s)) return it + " is waiting, because these are still new: " + list(busy) + ". It comes when one of those can be found by ear.";
+  if(opening(s, next)) return it + " comes as soon as " + list(s.set.map(spell)) + " have each been found a few times, or else the next day of play.";
   if(learning(s.hist, s.set).length + (newNek(s) ? 2 : 0) >= NEW_AT_ONCE) return it + " is waiting, because these are still new: " + list(busy) +
     ". It comes when one of those can be found by ear, or after " + late + ".";
   const left = every(s) - s.since;

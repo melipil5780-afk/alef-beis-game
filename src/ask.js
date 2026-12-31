@@ -1,5 +1,5 @@
-/* The rules of a question, the same in every game that asks one: the bubbles, the train
- * and the candles. They used to each have their own copy, and had begun to differ.
+/* The rules of a question, the same in every game that asks one: the bubbles, the tank
+ * and the siddur. They used to each have their own copy, and had begun to differ.
  *
  *   told    he touches one while she is still at "Where is the...". She stops and says who
  *           that is, and then asks again. It isn't an answer. It used to only wobble, and

@@ -1,76 +1,42 @@
-/* Someone who lives in the water.
+/* Someone who lives outside 770.
  *
  * Everything in this game so far has been things to do. There was nobody in
  * it. That is the difference between the games a three-year-old asks for
- * again and the ones he puts down: something that notices him. The fish is
+ * again and the ones he puts down: something that notices him. The dove is
  * not a target, it teaches nothing, and popping it is not a thing you can do.
- * It swims about, it looks at whatever he just touched, and it is pleased
+ * It flies about, it looks at whatever he just touched, and it is pleased
  * when something pops. That is all, and that is the point.
  *
- * A fish because the rule for this game is kosher creatures only, and because
- * "fish" is already one of his picture words. No teeth, no scowl, nothing
- * that could read as frightening to someone who is three.
+ * A dove because the rule for this game is kosher creatures only, and because it is
+ * the bird of Noach, and of the Jewish people in Shir HaShirim. No claws, no scowl, nothing
+ * that could read as frightening to someone who is three. (Until 31 December 2026 it was
+ * a fish, and the bubbles were under water.)
  *
- * It draws itself once as SVG and is moved with transforms only.
+ * It draws itself once as SVG and is moved with transforms only. The solid one is in deep.js.
  */
 
 const SVG = `
 <svg viewBox="0 0 120 80" width="120" height="80" aria-hidden="true" focusable="false">
-  <defs>
-    <radialGradient id="fishBody" cx="38%" cy="32%" r="78%">
-      <stop offset="0%"  stop-color="#ffd98a"/>
-      <stop offset="52%" stop-color="#ffb545"/>
-      <stop offset="100%" stop-color="#f08a2a"/>
-    </radialGradient>
-    <linearGradient id="fishFin" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%"  stop-color="#ffcf7a"/>
-      <stop offset="100%" stop-color="#f29a38"/>
-    </linearGradient>
-  </defs>
-
-  <!-- tail: wags on its own, from the root outward -->
-  <g class="tail">
-    <path d="M26 40 C 12 24, 4 28, 6 40 C 4 52, 12 56, 26 40 Z" fill="url(#fishFin)"/>
-  </g>
-
-  <!-- top fin -->
-  <path d="M58 16 C 66 6, 78 8, 80 20 Z" fill="url(#fishFin)" opacity=".95"/>
-  <!-- bottom fin -->
-  <path d="M58 62 C 64 72, 74 70, 76 60 Z" fill="url(#fishFin)" opacity=".9"/>
-
-  <!-- body -->
-  <ellipse cx="66" cy="40" rx="42" ry="26" fill="url(#fishBody)"/>
-  <!-- belly -->
-  <ellipse cx="68" cy="50" rx="30" ry="13" fill="#fff" opacity=".35"/>
-  <!-- side fin -->
-  <ellipse cx="62" cy="46" rx="11" ry="7" fill="#f6a236" opacity=".95"
-           transform="rotate(-18 62 46)"/>
-
-  <!-- scales, so it reads as a fish and not a balloon -->
-  <g fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="2" stroke-linecap="round">
-    <path d="M74 28 a10 10 0 0 1 0 10"/>
-    <path d="M86 32 a10 10 0 0 1 0 10"/>
-    <path d="M74 44 a10 10 0 0 1 0 10"/>
-    <path d="M86 48 a10 10 0 0 1 0 8"/>
-  </g>
-
+  <path d="M34 44 6 34q-4 6 1 11-4 5 2 9l28 0z" fill="#dfe7f2"/>
+  <path d="M30 46q14-20 40-16 10-14 24-12 12 3 12 15 0 8-6 13-6 18-32 18-26 0-38-18z" fill="#fff" stroke="#d5deea" stroke-width="1.5"/>
+  <path d="M44 56q20 9 42 0-8 9-22 9-12 0-20-9z" fill="#e6edf6"/>
+  <path d="M105 30l11 4-11 4z" fill="#ff9d3c"/>
+  <!-- the wing: up and down, from the shoulder -->
+  <g class="tail"><path d="M74 40Q58 10 26 12q2 7 8 10-7 0-10 3 5 6 12 8-5 2-6 5 18 14 44 2z" fill="#f3f7fc" stroke="#cfd9e6" stroke-width="1.5" stroke-linejoin="round"/></g>
+  <circle cx="86" cy="38" r="4" fill="#ffb3a0" opacity=".6"/>
   <!-- eye: the white stays put, the pupil looks where he touched -->
-  <circle cx="86" cy="33" r="9.5" fill="#fff"/>
-  <circle class="pupil" cx="88" cy="33" r="5" fill="#2b2118"/>
-  <circle class="shine" cx="90" cy="30.5" r="1.8" fill="#fff"/>
+  <circle cx="95" cy="29" r="6" fill="#fff" stroke="#d5deea" stroke-width="1"/>
+  <circle class="pupil" cx="96" cy="29" r="3.6" fill="#2b2118"/>
+  <circle class="shine" cx="97.4" cy="27.4" r="1.2" fill="#fff"/>
   <!-- eyelid, dropped only to blink -->
-  <path class="lid" d="M76.5 33 a9.5 9.5 0 0 1 19 0 z" fill="#f0a23c" opacity="0"/>
-
-  <!-- a small content mouth -->
-  <path class="mouth" d="M100 45 q 5 4 9 0" fill="none" stroke="#b96c18"
-        stroke-width="2.6" stroke-linecap="round"/>
+  <path class="lid" d="M89 29a6 6 0 0 1 12 0z" fill="#e6edf6" opacity="0"/>
 </svg>`;
 
 /* `bubbles` is a function giving back whatever is in the water right now, so he
  * can get out of the way of a letter rather than sit on top of it. */
-export function makeFish(field, bubbles){
+export function makeBird(field, bubbles){
   const host = document.createElement("div");
-  host.className = "fish";
+  host.className = "bird";
   host.innerHTML = SVG;
   host.style.visibility = "hidden";        /* until he has somewhere to be */
   field.appendChild(host);
@@ -79,23 +45,22 @@ export function makeFish(field, bubbles){
   const pupil = host.querySelector(".pupil");
   const lid   = host.querySelector(".lid");
   const tail  = host.querySelector(".tail");
-  const mouth = host.querySelector(".mouth");
 
   const W = () => field.clientWidth;
   const H = () => field.clientHeight;
 
   /* How big he is drawn.
    *
-   * The bubbles are sized from the short side of the water, so on a wide screen
+   * The bubbles are sized from the short side of the screen, so on a wide screen
    * they come out twice as big — and he stayed a fixed 120px, which turned him
-   * from someone who lives here into a minnow swimming among beach balls. He is
+   * from someone who lives here into a minnow flying among beach balls. He is
    * sized off the same measurement now, which puts him at about one middling
    * bubble wherever the game is opened. The 0.0024 works out as roughly 100px
    * across on a phone and 190px on a desktop. */
   const K = () => Math.max(0.8, Math.min(1.9, Math.min(W(), H()) * 0.0024));
 
   /* Not W() * 0.3 here: enter() builds this before the browser has laid the
-     field out, so clientWidth is still 0 and he started life swimming out of
+     field out, so clientWidth is still 0 and he started life flying out of
      the left-hand wall. His place is worked out on the first frame, when the
      field has a real size. */
   let x = 0, y = 0, placed = false;
@@ -131,10 +96,10 @@ export function makeFish(field, bubbles){
     }
     t += dt;
 
-    /* swim, and turn round before the edge */
+    /* fly, and turn round before the edge */
     x += dir * speed * (1 + happy * 1.4) * dt;
     /* measured from his own nose and tail, not his middle, so he never clips
-       through the side of the water — and he is drawn bigger on a big screen,
+       through the side of the picture — and he is drawn bigger on a big screen,
        so the margin has to grow with him */
     const half = 66 * K();
     if(x > W() - half){ x = W() - half; dir = -1; }
@@ -144,7 +109,7 @@ export function makeFish(field, bubbles){
     const lane = H() * 0.74 + Math.sin(t * 0.55) * Math.min(42, H() * 0.07);
     /* He is drawn in FRONT of the bubbles now — behind them he spent half his
        life as an orange sliver poking out from under a letter, which reads as a
-       rendering fault rather than as a fish. In front he is never hidden; the
+       rendering fault rather than as a bird. In front he is never hidden; the
        price is that he could park on top of the letter being looked for, so he
        gives way instead, smoothly, and comes back to his lane the moment the
        bubble has gone by. */
@@ -153,19 +118,19 @@ export function makeFish(field, bubbles){
     /* and never through the floor, which a short screen used to allow */
     y = Math.min(lane + duck, H() - 46 * K());
 
-    /* tail wags faster when pleased */
-    const wag = Math.sin(t * (happy > 0 ? 15 : 6)) * (happy > 0 ? 13 : 7);
-    tail.setAttribute("transform", `rotate(${wag} 26 40)`);
+    /* the wings go faster when it is pleased */
+    const wag = Math.sin(t * (happy > 0 ? 17 : 9)) * (happy > 0 ? 30 : 20) - 8;
+    tail.setAttribute("transform", `rotate(${wag} 72 40)`);
 
     /* the pupil goes where he touched, then drifts back to straight ahead */
-    let px = 88, py = 33;
+    let px = 96, py = 29;
     if(aim && aimFor > 0){
       aimFor -= dt;
       /* aim is in field coordinates; turn it into a small offset in the eye */
       const dx = (aim.x - x) * dir, dy = aim.y - y;
       const len = Math.max(1, Math.hypot(dx, dy));
-      px = 88 + (dx / len) * 3.2;
-      py = 33 + (dy / len) * 3.2;
+      px = 96 + (dx / len) * 1.8;
+      py = 29 + (dy / len) * 1.8;
     }
     pupil.setAttribute("cx", px.toFixed(2));
     pupil.setAttribute("cy", py.toFixed(2));
@@ -176,17 +141,12 @@ export function makeFish(field, bubbles){
     if(lidOpen < 1){ lidOpen = Math.min(1, lidOpen + dt * 7); }
     lid.setAttribute("opacity", (1 - lidOpen).toFixed(2));
 
-    if(happy > 0){
-      happy = Math.max(0, happy - dt * 1.4);
-      mouth.setAttribute("d", "M100 44 q 5 7 9 0");
-    } else {
-      mouth.setAttribute("d", "M100 45 q 5 4 9 0");
-    }
+    happy = Math.max(0, happy - dt * 1.4);
 
     const bob = Math.sin(t * 2.1) * 2;
     const tilt = dir * Math.sin(t * 0.9) * 3;
     const k = K();
-    at = { x, y: y + bob, tilt: tilt * Math.PI / 180, look: [(px - 88) / 3.2, (py - 33) / 3.2] };
+    at = { x, y: y + bob, tilt: tilt * Math.PI / 180, look: [(px - 96) / 1.8, (py - 29) / 1.8] };
     host.style.transform =
       `translate3d(${(x - 60).toFixed(1)}px, ${(y - 40 + bob).toFixed(1)}px, 0)`;
     svg.style.transform =
@@ -202,12 +162,11 @@ export function makeFish(field, bubbles){
       if(Math.abs(b.bx + b.dx - fx) > b.r + 48 * K()) continue;
       /* He keeps well clear of a letter, because covering one is the whole
          problem. A clear bubble hides nothing, so he only moves when he is
-         properly inside it — otherwise he reads as a fish in a jar. */
+         properly inside it: otherwise he looks shut up in it. */
       /* He gives a letter a wide berth, because covering one is the whole
          problem. He clears a clear bubble too, but only just: half-inside one
-         he looked like a fish in a jar, which is not a thing that happens in
-         water, while a wide berth from everything left him pinned against the
-         floor on a crowded screen. */
+         he looked shut up in it, while a wide berth from everything left him pinned
+         against the ground on a crowded screen. */
       const room = b.ch ? b.r + 32 * K() : b.r + 6 * K();
       const dy = fy - b.y;
       if(Math.abs(dy) > room) continue;

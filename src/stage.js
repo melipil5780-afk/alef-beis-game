@@ -14,7 +14,7 @@
  * A letter is not a solid that can turn. It is a thick shape that always faces
  * him, because a letter turned round is a different letter.
  */
-import { lineOf, font, GLYPH, ink, middle, deep } from "./art.js";
+import { lineOf, GLYPH, ink, middle, deep } from "./art.js";
 import { bare } from "./letters.js";
 
 
@@ -69,10 +69,12 @@ precision mediump float; void main(){}`;
 /* What things are made of. vC.a says which:
    0 painted  1 the ground outside  2 bathroom tiles  3 wood  4 bath water
    5 leaves   6 sponge  7 stone blocks  8 plaster  9 card  10 a hillside
-   11 floorboards  12 a spotted tablecloth  13 wallpaper  14 a sandy path */
+   11 floorboards  12 a spotted tablecloth  13 wallpaper  14 a sandy path
+   20 brick  21 marble  22 the stone of Yerushalayim  23 a band of gold  24 paving
+   25 the crust of a challah  26 a road */
 const SOLID_F = LOOK + LIGHT + `
 in vec3 vP, vN, vO; flat in vec4 vC, vM; out vec4 o;
-uniform vec3 uG1, uG2; uniform vec4 uTrack; uniform float uRoll, uSea, uUnit; uniform sampler2D uInk;
+uniform vec3 uG1, uG2, uWater; uniform vec4 uTrack, uBrook; uniform float uRoll, uSea, uUnit; uniform sampler2D uInk;
 void main(){
   vec3 n = normalize(vN), c = lin(vC.rgb), view = normalize(vec3(uCam.xy, -uCam.z) - vP);
   float gloss = vM.x, glow = vM.y, kind = vC.a; bool flat_ = false;
@@ -86,6 +88,13 @@ void main(){
     float bed = smoothstep(1.12, .92, t + (noise(g * 5.) - .5) * .22);
     vec3 grit = lin(vec3(.70, .66, .60)) * (.72 + .5 * noise(g * vec2(16., 7.)));
     c = mix(c, grit, bed);
+    if(uBrook.y > 0.){                                             /* a brook running along beside the rails: where its middle is, half how wide, how fast it runs (0: it is frozen) */
+      float run = uT * uBrook.z, q = abs((vP.z - uBrook.x) / uBrook.y - (noise(vec2(g.x * .55, 4.)) - .5) * .95), in_ = smoothstep(1., .96, q + (noise(g * 7.) - .5) * .05), deep = smoothstep(1., .15, q);
+      float a = noise(vec2(g.x * 1.2 + run * .5, g.y * 4.5)), b = noise(vec2(g.x * 2.3 + run * .9 + a, g.y * 15.)), s = noise(vec2(g.x * 4.6 + run * 1.3, g.y * 33. + a * 3.));
+      vec3 wet = mix(lin(uWater) * 1.12 + vec3(.05, .09, .06), lin(uWater) * .74, deep) * (.90 + .20 * a) * (.95 + .10 * b); wet += vec3(1., .99, .94) * smoothstep(.70, .92, b * .72 + s * .34) * .40;
+      wet = mix(wet, vec3(.90, .96, .97), smoothstep(.84, .98, q + (s - .5) * .16) * .60);
+      c = mix(c, lin(vec3(.74, .66, .47)) * (.80 + .30 * noise(g * 26.)), smoothstep(1.20, 1.06, q + (noise(g * 9.) - .5) * .10) * (1. - in_)); c = mix(c, wet, in_); gloss = mix(gloss, .55, in_ * uBrook.z); n = normalize(n + vec3(b - .5, 0., s - .5) * .24 * in_ * uBrook.z);
+    }
     if(uSea > .5){
       float shore = vP.z - uTrack.z - (noise(vec2(g.x * .22, 1.)) - .5) * uTrack.y * 2.6 - sin(uT * .8) * uTrack.y * .10;
       float wet = smoothstep(-uTrack.y * .5, 0., shore), sea = smoothstep(0., uTrack.y * .10, shore);
@@ -160,6 +169,31 @@ void main(){
     vec2 g = vec2(abs(n.x) > .7 ? vO.z : vO.x, vO.y) * vM.zw; g.x += mod(floor(g.y), 2.) * .5; vec2 f = fract(g), w = clamp(fwidth(g) * 1.3, .0, .5); float h = hash(floor(g) + 3.);
     float line = max(1. - smoothstep(.0, .06 + w.x, min(f.x, 1. - f.x)), 1. - smoothstep(.0, .12 + w.y, min(f.y, 1. - f.y))); float near = 1. - smoothstep(.35, .9, max(w.x, w.y));
     c *= mix(1., .80 + .36 * h, near); c = mix(c, c * .5 + lin(vec3(.80, .74, .66)) * .42, line * .62 * near); c *= .94 + .10 * noise(vP.xy / uUnit * 2.);
+  } else if(kind == 21.){                                          /* marble: how many slabs across and up (none across: a round pillar). Every other row is a little bluer, like the waves of the sea */
+    bool ring = vM.z < .01; vec2 p = abs(n.x) > .7 ? vO.zy : abs(n.y) > .7 ? vO.xz : vO.xy, q = ring ? vec2(atan(vO.x, -vO.z) * .42, vO.y * vM.w) : p * vM.zw + .5, id = floor(q), f = fract(q), w = clamp(fwidth(q) * 1.2, .0, .5);
+    vec2 g = q * .8 + (ring ? floor(vP.x / uUnit * 3.) * 5.3 : hash(id + 2.) * 17.); float s = noise(g * 1.5), b = noise(g * 4.3 + 3.), v = 1. - abs(sin((g.x * 1.1 + g.y * 1.9) * 2.7 + s * 5.4 + b * 2.4)), u = 1. - abs(sin((g.x * -1.6 + g.y * 1.1) * 3.1 + b * 4.2 + s * 3.)), near = 1. - smoothstep(.22, .75, max(w.x, w.y));
+    c *= .92 + .10 * s + .05 * b; if(!ring) c = mix(c, c * vec3(.90, .96, 1.04), mod(id.y, 2.) * .9);
+    c = mix(c, c * (ring ? vec3(.88, .70, .66) : vec3(.66, .72, .82)), clamp(pow(v, 26.) * .62 + pow(u, 34.) * .34 + pow(v, 3.) * .20, 0., 1.) * near);
+    if(!ring) c *= 1. - .22 * near * max(1. - smoothstep(.0, .010 + w.x, min(f.x, 1. - f.x)), 1. - smoothstep(.0, .010 + w.y, min(f.y, 1. - f.y)));
+  } else if(kind == 22.){                                          /* the stone of Yerushalayim: big blocks, each with a smooth edge round it, as in the Kosel */
+    vec2 g = vec2(abs(n.x) > .7 ? vO.z : vO.x, abs(n.y) > .7 ? vO.z : vO.y) * vM.zw + .5; g.x += hash(vec2(floor(g.y), 5.)); vec2 f = fract(g), w = clamp(fwidth(g) * 1.1, .0, .5), e = min(f, 1. - f); float h = hash(floor(g) + 3.), near = 1. - smoothstep(.28, .80, max(w.x, w.y));
+    float cut = max(1. - smoothstep(.0, .030 + w.x, e.x), 1. - smoothstep(.0, .055 + w.y, e.y)), edge = max(1. - smoothstep(.08, .11 + w.x, e.x), 1. - smoothstep(.14, .19 + w.y, e.y));
+    c *= mix(1., .91 + .15 * h, near); c = mix(c, c * vec3(1.03, .96, .87), step(.68, h) * .7 * near); c *= (1. + .06 * edge * near) * (1. - .30 * cut * near) * (.93 + .13 * noise(vP.xy / uUnit * 8. + h * 9.));
+  } else if(kind == 23.){                                          /* a golden band with a vine curling along it: how many turns it takes, and how high the band is for one of them */
+    float along = (abs(n.x) > .7 ? vO.z : vO.x) * vM.z, side = mod(floor(along), 2.) * 2. - 1.; vec2 q = vec2(fract(along) - .5, vO.y * vM.w) * 2.; q.y *= side; float l = length(q * vec2(1., .96)), a = atan(q.y, q.x), w = fwidth(along) * 2., near = 1. - smoothstep(.30, .90, w);
+    float curl = smoothstep(-.10 - w, .35 + w, sin(a + l * 8.5)) * smoothstep(.98, .86, l), bud = smoothstep(.25, .15, l), leaf = smoothstep(.22, .10, length(vec2(abs(q.x) - .92, q.y + .62))), rim = smoothstep(.41, .44, abs(vO.y));
+    c *= mix(1., mix(.46, 1.24, max(max(curl, rim), max(bud, leaf))), near);
+  } else if(kind == 24.){                                          /* paving: how many squares across and away, in two colours */
+    vec2 g = vO.xz * vM.zw, f = fract(g), w = clamp(fwidth(g) * 1.1, .0, .5), e = min(f, 1. - f); float near = 1. - smoothstep(.22, .60, max(w.x, w.y)), h = hash(floor(g) + 1.);
+    c *= mix(.96, mix(1.02, .91, mod(floor(g.x) + floor(g.y), 2.)) * (.96 + .08 * h), near); c *= (1. - .22 * near * max(1. - smoothstep(.0, .02 + w.x, e.x), 1. - smoothstep(.0, .02 + w.y, e.y))) * (.95 + .09 * noise(g * 3.));
+  } else if(kind == 26.){                                          /* the road: fine grit, worn a little lighter where the wheels go. vM.zw: where the two lanes have their middles, from 0 to 1 across it */
+    vec2 g = vec2(vP.x + uRoll, vP.z) / uUnit; float near = exp(-vP.z / uCam.z * .55), a = noise(g * vec2(.7, 1.9)), b = noise(g * 23.), e = noise(g * 57.), w = min(abs(vO.z - vM.z), abs(vO.z - vM.w));
+    c *= .93 + .12 * a + ((b - .5) * .13 + (e - .5) * .15) * near; c *= 1. + .055 * smoothstep(.13, .03, abs(w - .085));
+  } else if(kind == 25.){                                          /* the crust of a challah. One plait of it, vO.z along it and vO.x across: brown and shining on top, golden down its sides, and pale where the dough has pulled apart next to it. vM.z: no two alike */
+    vec2 q = vec2(vO.x + vM.z * 3.1, vO.z + vM.z * 1.7); float a = noise(q * vec2(2.6, 1.3)), b = noise(q * vec2(7., 3.4) + 5.), e = noise(q * vec2(44., 5.)), f = noise(q * 30.);
+    float side = abs(vO.x) + (b - .5) * .30, up = smoothstep(.25, -1.05, vO.y - .55 * vO.z * vO.z) + (a - .5) * .42;
+    c = mix(c, lin(vec3(.52, .23, .065)), smoothstep(.34, 1.02, up) * .80); c = mix(c, lin(vec3(.97, .77, .43)), smoothstep(.66, .97, side) * .82);
+    c *= (.86 + .13 * e + .12 * f) * (1. - .35 * smoothstep(.93, 1.06, side)); n = normalize(n + (vec3(e, b, f) - .5) * .10); gloss *= 1. - .75 * smoothstep(.62, .92, side);
   } else if(kind == 8.){
     c *= .955 + .06 * noise(vP.xy / uUnit * 3.) + .03 * noise(vP.xy / uUnit * 19.);
   }
@@ -235,6 +269,7 @@ const PARTS = `
 in vec2 vU; in vec3 vP; uniform vec4 uAll, uAt;
 uniform sampler2D uGlyph, uUnderD, uOverD;       /* how far to the edge, in units */
 uniform vec4 uHas;                                /* letter, behind it, in front of it, on two feet */
+uniform vec2 uFeet;                               /* and how far across each of them is */
 uniform float uEyes, uEyeX, uEyeY, uDress;
 vec2 tc(vec2 u){ return (u - uAll.xy) / (uAll.zw - uAll.xy); }
 float dG(vec2 u){ return texture(uGlyph, tc(u)).r; }
@@ -246,7 +281,7 @@ void main(){
   bool on = uHas.x > .5 && dG(vU) > -3.5;
   on = on || (uHas.y > .5 && uDress > .5 && dU(vU) > 0.) || (uHas.z > .5 && uDress > .5 && dO(vU) > 0.);
   if(uEyes > .5) on = on || min(length(vU - vec2(uEyeX - 12.5, uEyeY)), length(vU - vec2(uEyeX + 12.5, uEyeY))) < 11.5;
-  if(uHas.w > .5) on = on || min(length((vU - vec2(37., 120.)) / vec2(12., 6.5)), length((vU - vec2(65., 120.)) / vec2(12., 6.5))) < 1.;
+  if(uHas.w > .5) on = on || min(length((vU - vec2(uFeet.x, 120.)) / vec2(12., 6.5)), length((vU - vec2(uFeet.y, 120.)) / vec2(12., 6.5))) < 1.;
   if(!on) discard;
 }`;
 const FACE_F = LOOK + LIGHT + PARTS + `
@@ -306,7 +341,7 @@ void main(){
   L3 = normalize(vec3(uSun.xy, max(.35, -uSun.z)));
   sh = mix(shaded(vec3(vP.xy, vP.z) + uSun * uAt.z * 16.), 1., uFree);   /* some rooms are too shady to read in */
   vec4 acc = vec4(0.);
-  if(uHas.w > .5){ ballOf(acc, vec2(37., 120.), vec2(12., 6.5), uCol * .42, .25); ballOf(acc, vec2(65., 120.), vec2(12., 6.5), uCol * .42, .25); }
+  if(uHas.w > .5){ ballOf(acc, vec2(uFeet.x, 120.), vec2(12., 6.5), uCol * .42, .25); ballOf(acc, vec2(uFeet.y, 120.), vec2(12., 6.5), uCol * .42, .25); }
   if(uHas.y > .5 && uDress > .01) cut(acc, uUnder, uUnderD, 5., uDress);
   float d = uHas.x > .5 ? dG(vU) : -99.;
   if(d > -uRim - uThick * .62 - 2.){                                 /* most of the square is nowhere near the letter */
@@ -353,7 +388,7 @@ void main(){
 const PUFF_V = LOOK + `
 layout(location=0) in vec2 aP; layout(location=1) in vec4 aAt; layout(location=2) in vec4 aCol; layout(location=3) in vec4 aHow;
 out vec2 vU; flat out vec4 vC, vH; out vec3 vP;
-void main(){ vU = aP; vC = aCol; vH = aHow; vP = aHow.x > 3.5 ? vec3(aAt.x + aP.x * aAt.w, aAt.y - .4, aAt.z + aP.y * aAt.w * aHow.y) : vec3(aAt.xy + aP * vec2(aAt.w, aAt.w * aHow.y), aAt.z); gl_Position = project(vP); }`;
+void main(){ vU = aP; vC = aCol; vH = aHow; vP = aHow.x > 3.5 && aHow.x < 4.5 ? vec3(aAt.x + aP.x * aAt.w, aAt.y - .4, aAt.z + aP.y * aAt.w * aHow.y) : vec3(aAt.xy + aP * vec2(aAt.w, aAt.w * aHow.y), aAt.z); gl_Position = project(vP); }`;
 const PUFF_F = LOOK + LIGHT + `
 in vec2 vU; flat in vec4 vC, vH; in vec3 vP; out vec4 o;
 void main(){
@@ -369,7 +404,11 @@ void main(){
   } else if(vH.x < 2.5){                                     /* a drop of water */
     float hi = smoothstep(.5, .0, length(vU - vec2(-.25, -.3))); a *= smoothstep(1., .8, l); c = c * (.7 + .5 * dot(n, S)) + hi * .8;
   } else if(vH.x < 3.5){ a *= exp(-l * l * 4.) * smoothstep(1., .7, l);   /* a glow */
-  } else { a *= (1. - l) * (1. - l) * (1. + 2. * l); }      /* the dark under something's feet */
+  } else if(vH.x < 4.5){ a *= (1. - l) * (1. - l) * (1. + 2. * l);      /* the dark under something's feet */
+  } else {                                                   /* rays of light, going slowly round */
+    float an = atan(vU.y, vU.x), r = .5 + .5 * cos(an * 11. + uT * .09), q = .5 + .5 * cos(an * 7. - uT * .06 + 1.3), z = .5 + .5 * cos(an * 23. + uT * .05);
+    a *= (pow(r, 3.) * .62 + pow(q, 4.) * .55 + pow(z, 5.) * .22) * pow(1. - l, 1.35) * smoothstep(.02, .14, l) + exp(-l * l * 26.) * .8;
+  }
   o = vec4(show(c), a);
 }`;
 
@@ -517,7 +556,7 @@ function distance(cv){
 }
 
 /* ---------- the letters, for whoever has a screen to draw them on ----------
- * The stage below has them, and so has the sea (deep.js), so he meets the same
+ * The stage below has them, and so have the bubbles (deep.js), so he meets the same
  * friends everywhere. */
 export function people(gl, program){
   const T = gl.TEXTURE_2D, P = program(FACE_V, FACE_F);
@@ -566,7 +605,7 @@ export function people(gl, program){
     }
     return d;
   }
-  /* a photograph of one of the solid things (things.js), for where they can't stand themselves: in the sea */
+  /* a photograph of one of the solid things (things.js), for where they can't stand themselves: among the bubbles */
   function photo(src){
     let d = drawings.get(src);
     if(!d){
@@ -590,8 +629,8 @@ export function people(gl, program){
   /* what friend() in art.js was asked for, read back off the picture itself */
   function read(svg, text){
     const h = /hsl\((\d+)/.exec(text.getAttribute("fill") || ""), eye = svg.querySelectorAll(".eyes circle"), whites = [...eye].filter(c => +c.getAttribute("r") > 11), xs = whites.map(c => +c.getAttribute("cx"));
-    const parts = svg.querySelectorAll(".suit"), ch = svg.dataset.ch || text.textContent, m = {
-      ch, glyph: glyph(ch), col: hsl(h ? +h[1] : 28, .78, .50 * deep(h ? +h[1] : 28)), eye: xs.length ? (xs[0] + xs[1]) / 2 : 50, eyeY: whites.length ? +whites[0].getAttribute("cy") : 40, legless: !svg.querySelector(".feet"), beat: Math.random() * 4.6, dress: 0, shut: +svg.classList.contains("asleep"), gaze: [0, 0],
+    const parts = svg.querySelectorAll(".suit"), ch = svg.dataset.ch, m = {
+      ch, glyph: glyph(ch), col: hsl(h ? +h[1] : 28, .78, .50 * deep(h ? +h[1] : 28)), eye: xs.length ? (xs[0] + xs[1]) / 2 : 50, eyeY: whites.length ? +whites[0].getAttribute("cy") : 40, legless: !svg.querySelector(".feet"), steps: [...svg.querySelectorAll(".feet ellipse")].map(e => +e.getAttribute("cx")), beat: Math.random() * 4.6, dress: 0, shut: +svg.classList.contains("asleep"), gaze: [0, 0],
       faced: svg.classList.contains("faced"), barefoot: svg.classList.contains("barefoot") };
     if(parts.length === 2){
       const [paint, ...rest] = parts[1].children;
@@ -605,7 +644,7 @@ export function people(gl, program){
   /* A letter as it is this moment: awake or asleep, dressed or not, and who it is
      looking at. r is where it is on the glass; X, Y and s are the same, further back. */
   function pose(svg, r, X, Y, s, z, { t, dt, calm, touched }, o = {}){
-    const text = svg.querySelector("text"); if(!text) return null;
+    const text = svg.querySelector(".ch"); if(!text) return null;
     const kx = r.w / 100 * s, ky = r.h / 130 * s, memo = svg._3d || (svg._3d = read(svg, text)), on = svg.classList.contains("dressed"), move = dt && !calm;
     memo.dress = move ? clamp(memo.dress + (on ? 1 : -1) * dt * 3.2, 0, 1) : +on;
     memo.shut = move ? clamp(memo.shut + (svg.classList.contains("asleep") ? 1 : -1) * dt * 5, 0, 1) : +svg.classList.contains("asleep");
@@ -616,7 +655,7 @@ export function people(gl, program){
     const g = memo.gaze; gaze = gaze || [Math.sin(t * .4 + memo.beat) * .25, 0]; const q = dt ? Math.min(1, dt * 9) : 1; g[0] += (gaze[0] - g[0]) * q; g[1] += (gaze[1] - g[1]) * q;
     const b = (t + memo.beat) % 4.6;
     return { ...memo, X, Y, kx, ky, z, a: o.a == null ? 1 : o.a, lid: b < .16 && !calm ? Math.sin(b / .16 * 3.14) : 0, gaze: g, mud: o.mud, muddy: o.fade == null ? 1 : o.fade, eyes: 1 - (memo.faced && memo.dress > .5 ? 1 : 0),
-             feet: !memo.legless && !(memo.barefoot && memo.dress > .5), warm: o.warm == null ? 1 : o.warm, thick: o.thick || 11, free: o.free || 0 };
+             feet: o.feet !== false && !memo.legless && !(memo.barefoot && memo.dress > .5), warm: o.warm == null ? 1 : o.warm, thick: o.thick || 11, free: o.free || 0 };
   }
   /* a picture, standing up; x, y is its middle */
   const pictured = (d, x, y, z, unit, plain = true, a = 1) => d && d.pic && d.dist ? { under: d, X: x - 50 * unit, Y: y - 74 * unit, kx: unit, ky: unit, z, a, col: [1, 1, 1], eyes: 0, feet: false, dress: 1, shut: 0, lid: 0, gaze: [0, 0], eye: 50, warm: 1, thick: 4, plain } : null;
@@ -624,7 +663,7 @@ export function people(gl, program){
   const UNITS = { uGlyph: 1, uUnderD: 2, uOverD: 3, uUnder: 4, uPaint: 5, uOver: 6, uMud: 7, uBare: 9 };
   function draw(f, q, casting, see){
     const u = f.under && f.under.dist, o = f.over && f.over.dist, paint = f.paint && f.paint.pic, dress = f.dress * (f.glyph && !paint ? 0 : 1);
-    q("uAt", f.X, f.Y, f.kx, f.ky); q("uZ", f.z); q("uAll", ...ALL); q("uHas", f.glyph ? 1 : 0, u ? 1 : 0, o ? 1 : 0, f.feet ? 1 : 0);
+    q("uAt", f.X, f.Y, f.kx, f.ky); q("uZ", f.z); q("uAll", ...ALL); q("uHas", f.glyph ? 1 : 0, u ? 1 : 0, o ? 1 : 0, f.feet ? 1 : 0); if(f.feet) q("uFeet", ...f.steps);
     q("uEyes", f.eyes); q("uEyeX", f.eye); q("uEyeY", f.eyeY || 40); q("uDress", dress);
     tex(1, f.glyph); tex(2, u); tex(3, o);
     if(!casting){
@@ -656,7 +695,7 @@ async function begin(){
   canvas.className = "real3d"; canvas.setAttribute("aria-hidden", "true");
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: true, powerPreference: "low-power" });
   if(!gl) throw new Error("no WebGL 2");
-  await document.fonts.load(font(100), "A");
+  await document.fonts.load('800 100px "Baloo 2"', "7");      /* 770 has its number over the door */
 
   const program = (vs, fs) => {
     const p = gl.createProgram();
@@ -708,7 +747,7 @@ async function begin(){
   /* one more of these, there. The colour is what is painted on it; see SOLID_F for the kinds */
   function put(m, at, col, { kind = 0, gloss = .12, glow = 0, a = 0, b = 1, cast = true } = {}){
     if(m.used * EACH === m.list.length){ const l = new Float32Array(m.list.length * 2); l.set(m.list); m.list = l; }
-    if(kind > 17 && !written) write();
+    if((kind === 18 || kind === 19) && !written) write();
     const o = m.used++ * EACH, l = m.list;
     for(let i = 0; i < 12; i++) l[o + i] = at[i]; l[o + 3] += st.dx;
     l[o + 12] = col[0]; l[o + 13] = col[1]; l[o + 14] = col[2]; l[o + 15] = kind; l[o + 16] = gloss; l[o + 17] = glow; l[o + 18] = a; l[o + 19] = b;
@@ -738,7 +777,7 @@ async function begin(){
     friend(svg, z, o = {}){
       const r = o.rect || st.rect(svg); if(r.w < 2 || r.h < 2) return;
       const f = who.pose(svg, r, st.wx(r.x, z), st.wy(r.y, z), st.k(z), z, { t, dt: st.dt, calm: st.calm, touched }, o); if(!f) return;
-      faces.push(f);
+      f.still = o.cast === false; faces.push(f);
       if(o.on != null) st.touch(f.X + 51 * f.kx - st.dx, o.on, z + 5 * f.kx, 44 * f.kx, .50 * clamp(1 - (o.on - f.Y - 126 * f.ky) / (60 * f.ky), 0, 1));
     },
     /* The dark where a thing stands on something: without it everything floats. Flat on the ground at y. */
@@ -762,7 +801,7 @@ async function begin(){
       if(up){ f.flat = true; st.puff(x, y, z + 1, unit * 88, [1, .97, .80], .95 * a, 3); }
       faces.push(f);
     },
-    /* how: 0 steam, 1 soap, 2 water, 3 glow */
+    /* how: 0 steam, 1 soap, 2 water, 3 glow, 5 rays of light */
     puff(x, y, z, r, col, a, how = 0, tall = 1){ puffs.push([x + st.dx, y, z, r, ...col, a, how, tall, (x * .013 + r) % 7, 0]); }
   };
 
@@ -796,7 +835,7 @@ async function begin(){
   }
   function solids(p, casting){
     const f = use(p); f("uCast", casting ? 1 : 0); if(p.u.uInk){ tex(6, ink); gl.uniform1i(p.u.uInk, 6); }
-    const g = st.ground; f("uG1", ...g.a); f("uG2", ...g.b); f("uTrack", ...g.track); f("uRoll", g.roll); f("uSea", g.sea);
+    const g = st.ground; f("uG1", ...g.a); f("uG2", ...g.b); f("uTrack", ...g.track); f("uRoll", g.roll); f("uSea", g.sea); f("uBrook", ...(g.brook || [0, 0, 0, 0])); f("uWater", ...(g.water || [0, 0, 0]));
     for(const m of meshes.values()) if(m.used && !(casting && m.still)){ gl.bindVertexArray(m.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, m.n, m.used); }
   }
   function render(){
@@ -808,7 +847,7 @@ async function begin(){
     gl.bindFramebuffer(gl.FRAMEBUFFER, shadowF); gl.viewport(0, 0, SH, SH); gl.clear(gl.DEPTH_BUFFER_BIT);
     tex(0, none); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
     solids(P.cast, true);
-    { gl.bindVertexArray(quad); const q = use(P.faceCast); who.ready(P.faceCast); q("uCast", 1); for(const f of faces) if(!f.flat && f.a > .5) who.draw(f, q, true, see); }
+    { gl.bindVertexArray(quad); const q = use(P.faceCast); who.ready(P.faceCast); q("uCast", 1); for(const f of faces) if(!f.flat && !f.still && f.a > .5) who.draw(f, q, true, see); }
     gl.disable(gl.POLYGON_OFFSET_FILL);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -844,7 +883,7 @@ async function begin(){
     const dt = prev ? Math.min(.05, (ts - prev) / 1000) : 0; const real = prev ? (ts - prev) / 1000 : 0; prev = ts;
     try { frame(dt); } catch(e){ console.warn("3D stopped:", e); return quit(); }
     seen += dt;
-    if(seen > 1.5 && real < .5 && !st.calm){                    /* the same rule as the sea: fewer pixels first, then flat */
+    if(seen > 1.5 && real < .5 && !st.calm){                    /* the same rule as in deep.js: fewer pixels first, then flat */
       slow = slow * .97 + (real > .042 ? .03 : 0);
       if(slow > .5){ if(cap <= 1) return quit(); cap = Math.max(1, Math.min(cap, window.devicePixelRatio || 1) - .5); slow = 0; seen = 0; }
     }
@@ -879,7 +918,7 @@ async function begin(){
     /* the honey he is putting on, straight from the canvas honey.js draws it on */
     honeyFrom(cv){ gl.activeTexture(gl.TEXTURE7); gl.bindTexture(T, mud); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(T, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, cv); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       for(const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(T, k, gl.LINEAR); for(const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(T, k, gl.CLAMP_TO_EDGE); return mud; },
-    once: () => frame(.016), stats: () => ({ px, cap, size: canvas.width + "x" + canvas.height, error: gl.getError(), corners: [...meshes].filter(([, m]) => m.used).map(([n, m]) => [n, m.n * m.used, m.used]).sort((a, b) => b[1] - a[1]) }) };
+    once: (dt = .016) => frame(dt), stats: () => ({ px, cap, size: canvas.width + "x" + canvas.height, error: gl.getError(), corners: [...meshes].filter(([, m]) => m.used).map(([n, m]) => [n, m.n * m.used, m.used]).sort((a, b) => b[1] - a[1]) }) };
 }
 
 export const stageNow = () => built;

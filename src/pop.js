@@ -15,7 +15,7 @@
  * tells him he was wrong.
  *
  * Borrowed on purpose:
- *   Sago Mini      every tap does something, including on empty water
+ *   Sago Mini      every tap does something, including on the empty air
  *   Toca Boca      no score, no timer, no fail state, no end
  *   Montessori     the material labels itself; it never corrects
  *   Endless Alph.  the letter speaks because he touched it
@@ -25,7 +25,7 @@ import * as V from "./voice.js";
 import * as S from "./sfx.js";
 import * as L from "./learn.js";
 import { makeAsk } from "./ask.js";
-import { makeFish } from "./fish.js";
+import { makeBird } from "./bird.js";
 import { makeDeep } from "./deep.js";
 import { listening, wordFor, friend, jiggle, picture, suitFor, print } from "./art.js";
 import { follow } from "./tell.js";
@@ -45,7 +45,7 @@ export function makePop(app){
 
   let items = [], target = null, last = null, caught = 0;
   let bySound = false, group = [];     /* asked by its sound? and the letters he chooses between */
-  let fish = null, deep = null;        /* deep: the same bubbles drawn in 3D, unless that is switched off */
+  let bird = null, deep = null;        /* deep: the same bubbles drawn in 3D, unless that is switched off */
   let raf = 0, prev = 0, sinceSpawn = 0;
   const q = makeAsk(app, V.mayStop);              /* what counts as an answer: ask.js */
   let askT = 0, live = false, unanswered = 0, life = 0;
@@ -78,7 +78,7 @@ export function makePop(app){
 
   /* ---------- the field ---------- */
 
-  const edge = (W, r) => Math.min(r + 6, W * 0.18);
+  const edge = (W, r) => app.edges().side + Math.min(r + 6, W * 0.18);      /* and not under a notch */
 
   /* A spot that is not already taken. Overlapping bubbles look like a mess and,
      worse, two letters sitting on top of each other cannot be read or aimed at. */
@@ -189,7 +189,7 @@ export function makePop(app){
   function paint(dt){
     if(!deep) return;
     let ok = false;
-    try { ok = deep.draw(field, items, fish && fish.pose(), dt, [shX, shY], friends(), app.reduced); } catch(e){ console.warn("3D stopped:", e); }
+    try { ok = deep.draw(field, items, bird && bird.pose(), dt, [shX, shY], friends(), app.reduced); } catch(e){ console.warn("3D stopped:", e); }
     if(!ok) flat();
   }
   /* The phone took it away, or can't keep up. The flat bubbles were there all along. */
@@ -216,10 +216,13 @@ export function makePop(app){
      * same size, which is a big part of why the screen looked machine-made.
      * The range is a share of the SHORT side now, so the spread survives on any
      * screen, with a floor that keeps even the smallest an easy thing for a
-     * three-year-old to hit (never under about 64px across).
+     * three-year-old to hit. Until 31 December 2026 one with a letter in it could be
+     * as small as a clear one, 1.1 cm on a phone, and it moves. Now it is a centimetre and a
+     * half at least, and a finger just beside it counts as well (BESIDE): 2 cm, which
+     * is what small children need. The clear ones are only for fun, and come in all sizes.
      */
     const base = Math.min(W, H);
-    const r = Math.max(ch && ch.length > 1 ? 41 : 32, base * (0.085 + Math.random() * 0.075));      /* a nekudah needs more room to be seen */
+    const r = ch ? Math.max(41, base * (0.113 + Math.random() * 0.049)) : Math.max(32, base * (0.085 + Math.random() * 0.075));
     const el = document.createElement("button"), hue = HUES[Math.floor(Math.random() * HUES.length)];
     el.type = "button";
     el.className = ch ? "bub" : "bub plain";
@@ -308,9 +311,9 @@ export function makePop(app){
     if(parked()) settle();
   }
 
-  /* Can he still get to it? One about to float off the top does not count.
+  /* Can he still get to it? One about to float off the top does not count (learn.js).
      (Parked ones never leave.) */
-  const inReach = b => parked() || b.y > field.clientHeight * .3;
+  const inReach = b => parked() || L.inReach(b, field.clientHeight, SPAWN_MS / 1000);
   const near = c => items.filter(b => b.ch === c && inReach(b)).length, targetUp = () => near(target) > 0;
 
   /* Which letter goes on the next bubble. */
@@ -364,10 +367,10 @@ export function makePop(app){
       }
     }
     /* and nobody gets shoved off the side — again, where it is drawn */
-    const W = field.clientWidth;
+    const W = field.clientWidth, way = app.corner();
     for(const b of items){
       /* near the top they move over, so that nobody aims at a bubble and hits the way home */
-      const side = edge(W, b.r), by = Math.max(0, Math.min(1, (150 + b.r - b.y) / 90)), lo = side + by * Math.max(0, 66 + b.r - side), hi = Math.max(lo, W - edge(W, b.r));
+      const side = edge(W, b.r), by = Math.max(0, Math.min(1, (way.h + 92 + b.r - b.y) / 90)), lo = side + by * Math.max(0, way.w + b.r - side), hi = Math.max(lo, W - edge(W, b.r));
       const x = b.bx + b.dx;
       if(x < lo) b.bx += lo - x;
       if(x > hi) b.bx += hi - x;
@@ -387,13 +390,14 @@ export function makePop(app){
     for(let i = 0; i < 12; i++) separate();
     trauma = 0; shX = shY = 0;
     for(const b of items){ b.sq = 0; b.sqv = 0; place(b); }
-    if(fish) fish.stepStill();
+    if(bird) bird.stepStill();
     paint(0);
   }
 
   /* she has asked for it, and the last one is about to float away: the next comes up at once, however many there are.
-     On the next beat it was sometimes too late, and he looked for a second or two for a letter that wasn't there */
-  const missed = () => live && !targetUp();
+     On the next beat it was sometimes too late, and he looked for a second or two for a letter that wasn't there.
+     The same for the last of the others: with only the right one up it is no question */
+  const missed = () => live && (!targetUp() || group.length > 1 && !group.some(c => c !== target && near(c)));
   function spawn(){
     if(items.length >= MAX_BUBBLES && !missed()) return;
     make(nextLetter(), false);
@@ -428,7 +432,7 @@ export function makePop(app){
       items = items.filter(b => !b.dead);
     }
     shakeStep(dt);
-    if(fish) fish.step(dt);
+    if(bird) bird.step(dt);
     separate();
     for(const b of items) springStep(b, dt);
     for(const b of items) place(b);
@@ -469,7 +473,7 @@ export function makePop(app){
      * already answered by the squash, the drops, the sound and her voice; the
      * screen only moves for the letter he was actually looking for.
      */
-    if(fish) fish.pleased();
+    if(bird) bird.pleased();
     jolt(big ? 0.75 : 0);
     if(!deep) droplets(b, big ? 12 : 4);
     else if(!parked()) deep.burst(b, big);
@@ -484,7 +488,7 @@ export function makePop(app){
   /* the found letter swells out of the burst and sails down to the row */
   /* The one he found comes to meet him, and stays while she talks about it: it hops as she
      says its name and turns into its picture on the word. Then it drops into the row. (It
-     used to fade in under a second, and she said "A, apple" to an empty sea.) */
+     used to fade in under a second, and she said "A, apple" to nobody.) */
   function meet(ch, b, bySaid){
     const me = life, W = field.clientWidth, H = field.clientHeight, w = Math.min(W * .46, H * .42, 250), h = w * 1.3, x = W / 2, y = H * .42;
     const suit = suitFor(ch), el = document.createElement("div");
@@ -542,7 +546,7 @@ export function makePop(app){
     awake();
     /* He looks at whatever was just touched. This is the whole reason he is
        here: being noticed is what a three-year-old is actually playing for. */
-    if(fish) fish.look(b.bx + b.dx, b.y);
+    if(bird) bird.look(b.bx + b.dx, b.y);
     if(deep) deep.look(b.x);
 
     /* A plain bubble is simply a lovely thing to pop — and now she answers it.
@@ -637,20 +641,24 @@ export function makePop(app){
     if(++unanswered < 3) soon(8000);
   }
 
-  /* empty water ripples too */
+  /* a finger just beside a bubble is on it. Where two are as near, it is the nearer one */
+  const BESIDE = 17;
+  const beside = (x, y) => { let best = null, d = BESIDE; for(const b of items){ const e = Math.hypot(b.bx + b.dx - x, b.y - y) - b.r; if(e < d){ d = e; best = b; } } return best; };
+  /* and the empty air ripples too */
   field.addEventListener("pointerdown", e => {
     if(e.target !== field) return;
+    const r = field.getBoundingClientRect(), b = beside(e.clientX - r.left, e.clientY - r.top);
+    if(b){ e.preventDefault(); press(b); place(b); return onTap(b); }
     awake();
-    const r = field.getBoundingClientRect();
     const w = document.createElement("div");
     w.className = "ripple";
     w.style.left = (e.clientX - r.left) + "px";
     w.style.top  = (e.clientY - r.top) + "px";
     field.appendChild(w);
     S.tick(3);
-    /* Not every time: water he is idly patting should not become a conversation.
+    /* Not every time: idle patting should not become a conversation.
        Often enough that the screen is never silent for long. */
-    if(!live && Math.random() < 0.3) V.reactIfQuiet("water");
+    if(!live && Math.random() < 0.3) V.reactIfQuiet("air");
     setTimeout(() => w.remove(), 620);
   });
 
@@ -673,8 +681,8 @@ export function makePop(app){
       deep = null; field.classList.remove("deep");
       caught = 0; last = null; live = false;
       items = []; field.innerHTML = "";
-      fish = makeFish(field, () => items);
-      if(app.state.still || app.reduced) fish.stepStill();
+      bird = makeBird(field, () => items);
+      if(app.state.still || app.reduced) bird.stepStill();
       drawRow();
       asked.show(null);
       choose();
@@ -694,7 +702,7 @@ export function makePop(app){
             unanswered = 0; soon(ASK_AFTER); },
     leave(){
       stop(); life++; clearTimeout(askT);
-      live = false; items = []; field.innerHTML = ""; fish = null; deep = null; field.classList.remove("deep");
+      live = false; items = []; field.innerHTML = ""; bird = null; deep = null; field.classList.remove("deep");
     },
     replay(){ this.enter(); }
   };

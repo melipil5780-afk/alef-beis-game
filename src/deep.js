@@ -4,115 +4,62 @@
  * she says and what he learns are all still pop.js: every bubble is the same
  * button it always was, made see-through, with this drawn underneath it.
  *
- * The screen is a window. Bubbles float exactly at the glass, one unit to a
- * pixel, so a letter is always where the finger lands. Everything else is behind
- * it, and the eye drifts a little, so the near stones slide past the far ones.
+ * We are on the pavement in front of 770. The place itself is a picture (art/street-*.webp), taken of the
+ * same solid things the rest of the game is made of by tools/street.mjs, and softened, so that it stays
+ * behind and the bubbles bend it. Bubbles float exactly at the glass, one unit to a pixel, so a letter is
+ * always where the finger lands, and the street drifts a little behind them. (Until 31 December 2026
+ * all this was under water, with a fish.)
  *
  * Two rules:
  *   A letter never turns, tips or leans. It has thickness and it catches the
- *   light, but it faces him. Turned round, b is d, and that is the very thing he
- *   is learning to tell apart.
- *   Sand, stones and seaweed. No shells, no coral, no creatures but the fish.
+ *   light, but it faces him. Turned round, one Hebrew letter can be another, and that is the very
+ *   thing he is learning to tell apart.
+ *   Nobody is out there but the dove, and no writing but the number on the house.
  *
  * No library. WebGL 2 comes with the phone. Without it, or if the phone turns
  * out to be too slow, the flat screen is still there and takes over.
  */
 
 import { people } from "./stage.js";
-import { font, ink, inBubble, lineOf, GLYPH as PAGE } from "./art.js";
+import { ink, inBubble } from "./art.js";
 
 /* ---------- shaders ---------- */
 
 const HEAD = `#version 300 es
 precision highp float; precision highp sampler2D;
-uniform vec2 uRes;      /* the water, in css pixels */
+uniform vec2 uRes;      /* the screen, in css pixels */
 uniform float uPx;      /* device pixels to a css pixel */
 uniform vec3 uCam;      /* eye x, eye y, distance to the glass */
 uniform float uT, uFloor, uUnit;
 `;
 
-const SEA = `
+const NOISE = `
 vec2 here(){ return vec2(gl_FragCoord.x, uRes.y * uPx - gl_FragCoord.y) / uPx; }
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p){
   vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y);
 }
-/* the net of light that ripples throw on the bottom */
-float net(vec2 p, float t){
-  p += .6 * vec2(sin(p.y * 1.3 + t), sin(p.x * 1.1 - t * .8));
-  p += .4 * vec2(sin(p.y * 2.3 - t * 1.1), sin(p.x * 2.7 + t * .9));
-  vec2 s = 1. - abs(sin(p));
-  return pow(max(s.x, s.y), 7.);
-}
-float caustic(vec2 p){ return net(p, uT * .55) * .6 + net(p.yx * 1.37 + 4., uT * .43) * .5; }
-vec3 water(vec2 q){
-  vec2 u = q / uRes;
-  vec3 c = mix(vec3(.72, .92, .97), vec3(.45, .79, .91), smoothstep(0., .42, u.y));
-  c = mix(c, vec3(.30, .66, .83), smoothstep(.25, .75, u.y));
-  float sun = length((u - vec2(.3, -.12)) * vec2(uRes.x / uRes.y, 1.));
-  return c + vec3(.14, .10, .06) * exp(-sun * sun * 5.);
-}
-float haze(float d){ return 1. - exp(-pow(max(d, 0.) / (uCam.z * 1.45), 1.35)); }
 `;
 
 const FULL = `#version 300 es
 in vec2 aP; void main(){ gl_Position = vec4(aP, 0., 1.); }`;
 
-/* water, sand, and the light coming down */
-const SEABED = HEAD + SEA + `
+/* the street, a little pale so that every letter stands out from it, and the sun coming down over the houses */
+const STREET = HEAD + NOISE + `
 out vec4 o;
+uniform sampler2D uBack; uniform vec4 uFit;       /* how much of the picture is seen, and from where */
 void main(){
-  vec2 q = here();
-  vec3 far = water(q), c = far;
-  float down = q.y - uCam.y;
-  if(down > 1.){
-    float k = (uFloor - uCam.y) / down, d = uCam.z * (k - 1.);
-    vec2 p = vec2(uCam.x + (q.x - uCam.x) * k, d) / uUnit;
-    float big = noise(p * vec2(.32, .5)), fine = noise(p * 5.);
-    float rib = sin(p.y * 5.5 + noise(p * vec2(.7, .5)) * 6.) * .5 + .5;
-    vec3 sand = mix(vec3(.90, .77, .53), vec3(1., .91, .70), big * .55 + rib * .35 + fine * .10);
-    sand *= .93 + .10 * noise(p * 17.);
-    sand += vec3(1., .96, .78) * caustic(p * .95) * .27;
-    c = mix(sand * vec3(.92, 1., 1.02), far, haze(d));
-  }
-  /* shafts, fanned out from above the glass */
-  vec2 s = q / uRes.y - vec2(.3 * uRes.x / uRes.y, -.55);
-  float a = atan(s.x, s.y) * 9.;
-  float ray = noise(vec2(a * 1.6 + uT * .10, uT * .06)) * noise(vec2(a * 3.7 - uT * .07, 3.));
-  c += vec3(1., .98, .88) * smoothstep(.24, .85, ray) * .24 * smoothstep(1., .0, q.y / uRes.y);
+  vec2 q = here(), u = q / uRes, drift = vec2(uCam.x - uRes.x * .5, 0.) * mix(.18, .55, smoothstep(.5, 1., u.y)) / uRes;
+  vec3 c = texture(uBack, (u + drift) * uFit.xy + uFit.zw).rgb;
+  c = mix(c, vec3(.95, .975, 1.), .17);
+  vec2 s = q / uRes.y - vec2(.92 * uRes.x / uRes.y, -.35);
+  float a = atan(s.x, s.y) * 9., ray = noise(vec2(a * 1.3 + uT * .06, uT * .04)) * noise(vec2(a * 3.1 - uT * .04, 3.));
+  c += vec3(1., .95, .78) * smoothstep(.24, .85, ray) * .20 * smoothstep(.95, .0, u.y);
   o = vec4(c, 1.);
 }`;
 
-/* stones and seaweed */
-const MESH_V = HEAD + `
-in vec3 aPos, aNor, aCol; in vec2 aBend;    /* how far up the stalk, and whose stalk */
-out vec3 vN, vC; out vec3 vP;
-uniform vec2 uZ;
-void main(){
-  vec3 p = aPos;
-  float up = aBend.x * aBend.x, a = uT * .9 + aBend.y;
-  p.x += (sin(a) * .55 + sin(a * .53 + aBend.x * 2.2) * .45) * up * uUnit * 1.15;
-  p.z += cos(a * .7) * up * uUnit * .5;
-  float w = (uCam.z + p.z) / uCam.z;
-  vec2 s = uCam.xy + (p.xy - uCam.xy) / w;
-  gl_Position = vec4((s / uRes * 2. - 1.) * vec2(1., -1.) * w, uZ.x * w + uZ.y, w);
-  vN = aNor; vC = aCol; vP = p;
-}`;
-const MESH_F = HEAD + SEA + `
-in vec3 vN, vC, vP; out vec4 o;
-void main(){
-  if(vP.y > uFloor + 1.) discard;                               /* the part that is in the sand */
-  vec3 n = normalize(vN); if(!gl_FrontFacing && vC.g > vC.r * 1.25) n = -n;
-  float sun = max(dot(n, normalize(vec3(-.45, -.85, -.38))), 0.), sky = .5 - .5 * n.y;
-  vec3 c = vC * (vec3(.42, .52, .60) + vec3(.34, .36, .34) * sky + vec3(.62, .56, .42) * sun);
-  c += vC * caustic(vP.xz / uUnit * .95 + vP.y / uUnit * .3) * max(-n.y, 0.) * .75;
-  c += vC * vec3(.20, .17, .10) * max(n.y, 0.);                /* light off the sand */
-  c *= .58 + .42 * smoothstep(0., .55, (uFloor - vP.y) / uUnit);   /* darker where it meets the sand */
-  o = vec4(mix(c, water(here()), haze(vP.z)), 1.);
-}`;
-
-/* one square, put anywhere: shadows, bubbles, drops, letters and the fish */
+/* one square, put anywhere: shadows, bubbles, drops, letters and the bird */
 const QUAD_V = HEAD + `
 in vec2 aP; out vec2 vU; uniform vec4 uAt;    /* x, y, half width, half height */
 void main(){
@@ -188,7 +135,7 @@ void main(){
   vec3 pale = hsl(uHue, .88, .87), mid = hsl(uHue, .80, .70), dark = hsl(uHue, .62, .47);
   float lit = dot(n, normalize(vec3(-.48, -.66, .58)));
   vec3 body = mix(mid, pale, smoothstep(-.35, .85, lit));
-  vec3 c = mix(back, body, mix(.40, .80, uMilk) + rim * .10);
+  vec3 c = mix(back, body, mix(.40, .87, uMilk) + rim * .10);
   c = mix(c, dark, smoothstep(.35, -.75, lit) * .42);                           /* the side away from the sun */
   float film = noiseless(n, a);
   c += (.5 + .5 * cos(6.2832 * (film + vec3(0., .33, .67)))) * rim * .30;       /* soap colours, at the rim only */
@@ -210,7 +157,7 @@ void main(){
   c = mix(c, vec3(1.), (1. - smoothstep(.030, .075, dot_)) * .85);
   c += pow(max(dot(n, normalize(vec3(.50, .60, .62))), 0.), 60.) * .55;
   c = mix(c, vec3(1.), pow(l, 14.) * .55);
-  float al = in_ * max(solid, 1. - .20 * uInk * (1. - rim));      /* a fish behind it can just be seen */
+  float al = in_ * max(solid, 1. - .20 * uInk * (1. - rim));      /* a bird behind it can just be seen */
   if(uPop > 0.){                       /* the skin tears and runs back to nothing */
     float torn = wave(a + uSeed, 17.) * .55 + wave(a - uSeed, 31.) * .45, hole = .25 + uPop * .95;
     al *= smoothstep(hole - .16, hole + .10, l) * smoothstep(uPop - .25, uPop + .02, torn + .12) * (1. - uPop * .4);
@@ -220,41 +167,40 @@ void main(){
 }`.replace("void main(){", `float noiseless(vec3 n, float a){ return n.z * 1.6 + .13 * sin(a * 2. + uT * .6 + uSeed) + .09 * sin(n.y * 7. - uT * .8); }
 void main(){`);
 
-/* The fish. Smooth lumps melted together, looked at straight on, so it can turn
-   right round in the water. Round, soft, no teeth. */
-const FISH_F = HEAD + `
+/* The dove. Smooth lumps melted together, looked at straight on, so it can turn
+   right round in the air. Round, soft, no claws. */
+const BIRD_F = HEAD + `
 in vec2 vU; out vec4 o;
 uniform vec4 uAt, uLook;     /* look x, look y, eyelid, pleased */
-uniform vec3 uTurn;          /* round, tipped, tail speed's place in its swing */
+uniform vec3 uTurn;          /* round, tipped, where its wings are in their beat */
 float ell(vec3 p, vec3 r){ float a = length(p / r), b = length(p / (r * r)); return a * (a - 1.) / b; }
 float melt(float a, float b, float k){ float h = max(k - abs(a - b), 0.) / k; return min(a, b) - h * h * k * .25; }
 mat2 rot(float a){ float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
-vec3 bend(vec3 p){ p.z += sin(uTurn.z - p.x * 2.1) * .20 * smoothstep(.35, -1.05, p.x); return p; }
-const vec3 EYE = vec3(.47, .13, .225);
-/* x: how far, y: 0 body, 1 fin, 2 eye */
+vec3 bend(vec3 p){ return p; }
+const vec3 EYE = vec3(.655, .345, .150);
+/* x: how far, y: 0 body, 1 wing or tail, 2 eye, 3 beak */
 vec2 map(vec3 w){
-  vec3 p = bend(w), m = vec3(p.xy, abs(p.z));
-  float body = ell(p - vec3(.14, 0., 0.), vec3(.70, .455, .36));
-  body = melt(body, ell(p - vec3(-.52, 0., 0.), vec3(.34, .17, .10)), .20);
-  vec3 q = p - vec3(-.90, .19, 0.); q.xy = rot(.72) * q.xy;
-  float fin = ell(q, vec3(.31, .16, .05));
-  q = p - vec3(-.90, -.19, 0.); q.xy = rot(-.72) * q.xy;
-  fin = melt(fin, ell(q, vec3(.31, .16, .05)), .10);
-  q = p - vec3(.0, .44, 0.); q.xy = rot(.22) * q.xy;
-  fin = min(fin, ell(q, vec3(.33, .19, .05)));
-  q = p - vec3(-.02, -.45, 0.); q.xy = rot(-.5) * q.xy;
-  fin = min(fin, ell(q, vec3(.19, .12, .04)));
-  q = m - vec3(.06, -.14, .36); q.xz = rot(-.55 - .28 * sin(uTurn.z * .8)) * q.xz; q.xy = rot(.35) * q.xy;
-  fin = min(fin, ell(q + vec3(.12, 0., 0.), vec3(.21, .125, .04)));
-  float eye = length(m - EYE) - .150;
-  float skin = melt(body, fin, .07);
-  return eye < skin ? vec2(eye, 2.) : vec2(skin, fin < body ? 1. : 0.);
+  vec3 p = w, m = vec3(p.xy, abs(p.z)), q = p; q.xy = rot(-.22) * q.xy;
+  float body = ell(q - vec3(.02, -.03, 0.), vec3(.54, .31, .28));
+  body = melt(body, ell(p - vec3(.27, .06, 0.), vec3(.27, .30, .25)), .16);
+  body = melt(body, length(p - vec3(.56, .29, 0.)) - .235, .20);
+  /* the tail, open like a fan */
+  q = m - vec3(-.60, -.09, 0.); q.xy = rot(-.16) * q.xy; float side = q.z; q.xz = rot(.30) * q.xz;
+  float wing = ell(q - vec3(-.14, 0., .03), vec3(.38, .075, .15));
+  /* the wings, from the shoulder: they beat, and the tips come after */
+  float beat = sin(uTurn.z) * .58 + .62;
+  q = m - vec3(.05, .10, .17); q.yz = rot(-beat) * q.yz; q.y -= sin(uTurn.z - .9) * .16 * q.z * q.z * 1.6; q.xz = rot(-.16) * q.xz;
+  float w1 = ell(q - vec3(-.04, 0., .34), vec3(.29, .060, .46)); q.xz = rot(.34) * q.xz; w1 = melt(w1, ell(q - vec3(-.15, -.005, .42), vec3(.24, .048, .42)), .08);
+  wing = min(wing, w1);
+  float eye = length(m - EYE) - .098, beak = ell(p - vec3(.80, .255, 0.), vec3(.115, .052, .055));
+  float skin = melt(body, wing, .06); vec2 r = vec2(skin, wing < body ? 1. : 0.);
+  if(beak < r.x) r = vec2(beak, 3.); if(eye < r.x) r = vec2(eye, 2.); return r;
 }
 void main(){
   vec2 u = vec2(vU.x, -vU.y) * 1.45;
   u = rot(-uTurn.y) * u;
   float c = cos(uTurn.x), s = sin(uTurn.x), px = 1.45 / (uAt.z * uPx);
-  /* into the fish's own space: x to its nose, y up, z out of its side */
+  /* into the bird's own space: x to its nose, y up, z out of its side */
   vec3 ro = vec3(u.x * c + 2. * s, u.y, u.x * s - 2. * c), rd = vec3(-s, 0., c);
   float t = .7, near = 1., nearT = 2.; vec2 h; bool hit = false;
   for(int i = 0; i < 44; i++){
@@ -269,42 +215,32 @@ void main(){
   vec3 p = ro + rd * t;
   const vec2 e = vec2(1., -1.) * .0035;
   vec3 n = normalize(e.xyy * map(p + e.xyy).x + e.yyx * map(p + e.yyx).x + e.yxy * map(p + e.yxy).x + e.xxx * map(p + e.xxx).x);
-  /* light belongs to the water, not to the fish: turn the normal back */
+  /* light belongs to the sky, not to the bird: turn the normal back */
   vec3 w = vec3(n.x * c + n.z * s, n.y, n.x * s - n.z * c);       /* z towards him */
   vec3 L = normalize(vec3(-.45, .78, .52));
   vec3 b = bend(p), m = vec3(b.xy, abs(b.z)), col;
   float gloss = .35;
-  if(h.y > 1.5){
+  if(h.y > 2.5){ col = mix(vec3(1., .58, .20), vec3(.86, .38, .12), smoothstep(.012, .0, abs(p.y - .252))); gloss = .5; }
+  else if(h.y > 1.5){
     vec3 k = normalize(m - EYE);
     vec3 at = normalize(vec3(.42 + .42 * uLook.x, .02 + .42 * uLook.y, .86));
     float d = dot(k, at);
     col = mix(vec3(1.), vec3(.13, .09, .08), smoothstep(.80, .835, d));
     col = mix(col, vec3(1.), smoothstep(.972, .982, dot(k, normalize(at + vec3(.10, .26, .0)))));
     float lid = smoothstep(-.03, .03, k.y - (1. - 2.1 * uLook.z));
-    col = mix(col, vec3(.98, .60, .20), lid); gloss = 1.;
+    col = mix(col, vec3(.90, .93, .97), lid); gloss = 1.;
   } else {
-    float up = smoothstep(-.36, .30, b.y);
-    col = mix(vec3(1., .90, .68), vec3(1., .60, .17), up);
-    col = mix(col, vec3(.96, .44, .12), smoothstep(.22, .50, b.y) * .75);
-    vec2 g = vec2(b.x * 7. + mod(floor(b.y * 8.), 2.) * .5, b.y * 8.);
-    float sc = length(fract(g) - vec2(.35, .5));
-    col *= 1. + .10 * smoothstep(.62, .40, sc) * smoothstep(.36, .1, b.x) * smoothstep(-.6, -.2, b.x);
-    if(h.y > .5){
-      float r = atan(b.y, b.x + .55) * 16.;
-      col = mix(vec3(1., .70, .28), vec3(1., .50, .14), .5 + .5 * sin(r)); gloss = .2;
-    }
-    col = mix(col, vec3(1., .50, .42), .55 * smoothstep(.16, .02, length(m - vec3(.55, -.10, .29))));      /* a cheek */
-    /* One smile, bent round the front of him from cheek to cheek, so it is the same
-       smile from the side, from the front and on the way round. */
-    float s_ = atan(abs(b.z), b.x - .28), far_ = mix(.82, .95, uLook.w), up_ = s_ / far_;
-    float mouth = abs(b.y + .165 - mix(.085, .115, uLook.w) * up_ * up_ * up_);
-    col = mix(col, vec3(.55, .22, .10), step(h.y, .5) * smoothstep(.021, .009, mouth) * smoothstep(1.03, .97, up_));
+    /* white, a little blue underneath and at the ends of its feathers */
+    col = mix(vec3(.86, .90, .97), vec3(1.), smoothstep(-.30, .20, b.y));
+    if(h.y > .5){ float far_ = b.x < -.55 ? smoothstep(-.55, -1.1, b.x) : smoothstep(.35, .95, length(m.yz)); col = mix(col, vec3(.70, .80, .95), far_ * .75); col *= 1. - .07 * smoothstep(.55, .95, sin((b.x < -.55 ? atan(b.z, b.x + .45) * 16. : b.x * 26.))); }
+    col = mix(col, vec3(1., .66, .58), .60 * smoothstep(.12, .02, length(m - vec3(.66, .205, .205))) * step(h.y, .5));      /* a cheek */
+    gloss = .18;
   }
   float sun = max(dot(w, L), 0.), wrap = max(dot(w, L) * .5 + .5, 0.);
-  vec3 lit = col * (vec3(.36, .42, .48) * (.6 + .4 * w.y) + vec3(.80, .72, .60) * wrap * .75 + vec3(.34, .30, .22) * sun);
+  vec3 lit = col * (vec3(.52, .57, .64) * (.78 + .22 * w.y) + vec3(.72, .67, .58) * wrap * .62 + vec3(.24, .21, .15) * sun);
   lit += col * vec3(.30, .22, .10) * max(-w.y, 0.);
   lit += vec3(1.) * pow(max(dot(reflect(-L, w), vec3(0., 0., 1.)), 0.), 34.) * gloss;
-  lit += vec3(.45, .75, .85) * pow(1. - max(w.z, 0.), 3.) * .38;
+  lit += vec3(.62, .80, 1.) * pow(1. - max(w.z, 0.), 3.) * .20;
   o = vec4(lit, hit ? 1. : 1. - near / (px * 1.3));
 }`;
 
@@ -312,89 +248,7 @@ const COPY_F = `#version 300 es
 precision mediump float; uniform sampler2D uScene; uniform vec2 uDev; out vec4 o;
 void main(){ o = vec4(texture(uScene, gl_FragCoord.xy / uDev).rgb, 1.); }`;
 
-/* ---------- shapes ---------- */
-
-/* the same sea every time: he should know the place */
 function dice(seed){ return () => ((seed = Math.imul(seed ^ seed >>> 15, 2246822519) + 0x9e3779b9 | 0) >>> 0) / 4294967296; }
-
-function ball(){                                    /* a cube blown up round: even all over */
-  const pts = [], tri = [], N = 14;
-  const faces = [[0,1,2,1],[0,1,2,-1],[1,2,0,1],[1,2,0,-1],[2,0,1,1],[2,0,1,-1]];
-  for(const [a, b, c, s] of faces){
-    const at = pts.length;
-    for(let j = 0; j <= N; j++) for(let i = 0; i <= N; i++){
-      const p = []; p[a] = i / N * 2 - 1; p[b] = (j / N * 2 - 1) * s; p[c] = s;
-      const l = Math.hypot(...p); pts.push(p.map(v => v / l));
-    }
-    for(let j = 0; j < N; j++) for(let i = 0; i < N; i++){
-      const k = at + j * (N + 1) + i; tri.push([k, k + 1, k + N + 2], [k, k + N + 2, k + N + 1]);
-    }
-  }
-  return { pts, tri };
-}
-
-function build(W, H, cam, F, floor, unit){
-  const r = dice(7), out = [], B = ball();
-  const place = (sx, d) => cam[0] + (sx * W - cam[0]) * (F + d) / F;      /* where on the bottom shows up at sx */
-  const put = (p, n, c, up = 0, who = 0) => out.push(p[0], p[1], p[2], n[0], n[1], n[2], c[0], c[1], c[2], up, who);
-
-  function stone(sx, d, size, flat, col){
-    feet.push([place(sx, d), d, size]);
-    const cx = place(sx, d), cy = floor - size * flat * .42, off = [r() * 9, r() * 9, r() * 9];
-    const P = B.pts.map(p => {
-      const w = 1 + .16 * Math.sin(p[0] * 2.3 + off[0]) * Math.sin(p[1] * 2.7 + off[1]) + .12 * Math.sin(p[2] * 3.1 + off[2] + p[0] * 2)
-                  + .035 * Math.sin(p[0] * 9 + off[1]) * Math.sin(p[1] * 8 + p[2] * 7);
-      return [cx + p[0] * size * w * 1.15, cy + p[1] * size * flat * w, d + p[2] * size * w];
-    });
-    const N = P.map(() => [0, 0, 0]);
-    for(const t of B.tri){
-      const [a, b, c] = t.map(i => P[i]), u = b.map((v, i) => v - a[i]), v = c.map((x, i) => x - a[i]);
-      const n = [u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2], u[0]*v[1]-u[1]*v[0]], m = t[0];
-      const s = n[0]*B.pts[m][0] + n[1]*B.pts[m][1] + n[2]*B.pts[m][2] < 0 ? -1 : 1;
-      for(const i of t) for(let k = 0; k < 3; k++) N[i][k] += n[k] * s;
-    }
-    for(const t of B.tri) for(const i of t){
-      const l = Math.hypot(...N[i]) || 1, n = N[i].map(v => v / l), moss = Math.max(0, -n[1] - .45) * .9;
-      put(P[i], n, [col[0] * (1 - moss) + .46 * moss, col[1] * (1 - moss) + .66 * moss, col[2] * (1 - moss) + .34 * moss]);
-    }
-  }
-
-  function weed(sx, d, tall, wide, col){
-    const x = place(sx, d), who = r() * 6.28, lean = (r() - .5) * .5, turn = (r() - .5) * 1.4, S = 16;
-    const at = (i, side) => {
-      const k = i / S, w = wide * Math.pow(Math.sin(Math.PI * Math.min(1, .14 + k * .86)), .75) * (1 + .13 * Math.sin(i * 1.9 + who));
-      const c = Math.cos(turn), s = Math.sin(turn);
-      return { p: [x + lean * tall * k * k + side * w * c, floor + 4 - tall * k, d + side * w * s],
-               n: (() => { const a = turn + side * .8; return [Math.sin(a) * (turn > 0 ? 1 : -1), -.25, -Math.cos(a)]; })(),
-               c: col.map((v, j) => v * (.55 + .62 * k) + (side ? 0 : .10) + (j === 0 ? .10 * k : 0)), k };
-    };
-    for(let i = 0; i < S; i++) for(const side of [-1, 0]){
-      const a = at(i, side), b = at(i, side + 1), c = at(i + 1, side), e = at(i + 1, side + 1);
-      for(const v of [a, b, c, b, e, c]) put(v.p, v.n, v.c, v.k, who);
-    }
-  }
-
-  const feet = [];
-  const GREY = [.62, .60, .66], WARM = [.74, .62, .56], BLUE = [.50, .58, .68];
-  /* far off, half lost in the blue */
-  stone(.20, F * 2.5, unit * 4.6, .62, BLUE); stone(.44, F * 3.1, unit * 5.6, .46, BLUE); stone(.86, F * 2.3, unit * 5.2, .70, BLUE);
-  /* the middle */
-  stone(.30, F * 1.05, unit * 1.25, .66, GREY); stone(.375, F * 1.15, unit * .8, .7, WARM);
-  stone(.74, F * .95, unit * 1.5, .62, WARM);
-  /* near, and kept to the two sides, away from the letters */
-  const side = Math.min(1, W / H);
-  stone(.02, F * .30, unit * 1.45, .72, WARM); stone(.15, F * .26, unit * .62, .66, GREY); stone(.98, F * .34, unit * 1.75, .74, GREY);
-  stone(.86, F * .22, unit * .50, .7, WARM); stone(.60, F * .20, unit * .24, .6, GREY); stone(.27, F * .16, unit * .20, .6, WARM);
-  const GREEN = [.27, .62, .38], LIME = [.50, .74, .32], TEAL = [.18, .58, .52];
-  const clump = (sx, d, n, tall, spread, cols) => {
-    for(let i = 0; i < n; i++) weed(sx + (r() - .5) * spread, d + (r() - .5) * F * .10, tall * (.6 + r() * .55), unit * (.13 + r() * .09), cols[i % cols.length]);
-  };
-  clump(.065, F * .40, 9, unit * 4.6, .10 * (2 - side), [GREEN, LIME, TEAL]);
-  clump(.94,  F * .46, 10, unit * 5.2, .11 * (2 - side), [TEAL, GREEN, LIME]);
-  clump(.25,  F * .95, 5, unit * 2.5, .05, [GREEN, TEAL]); clump(.69, F * 1.10, 6, unit * 2.9, .06, [TEAL, GREEN]);
-  clump(.52,  F * 1.7, 5, unit * 2.6, .06, [TEAL]);
-  return { mesh: new Float32Array(out), feet };
-}
 
 /* ---------- letters, as the distance to their own edge ---------- */
 
@@ -402,12 +256,8 @@ const G = 128, BOX = 1.62, SIZE = 1.16;           /* texture size; the box, in l
 function edgeOf(ch){
   const S = 256, c = document.createElement("canvas"); c.width = c.height = S;
   const x = c.getContext("2d", { willReadFrequently: true });
-  const em = S / BOX;
-  x.font = font(em * 1.12); x.textBaseline = "alphabetic"; x.fillStyle = "#000";
-  /* with its nekudah: both of them, as big as goes in the bubble, exactly as on the flat one (art.js). SIZE: how many bubbles across the box is */
-  if(ch.length > 1){ const p = inBubble(ch), k = S / 2 / SIZE / 100; x.setTransform(k * p.u, 0, 0, k * p.u, S / 2 + p.x * k, S / 2 + p.y * k); ink(x, ch, true, 0, true); x.setTransform(1, 0, 0, 1, 0, 0); }
-  /* and by itself: middled by what is drawn, not by the font's own box: that is what the eye does. Its own dot is the big one, as everywhere */
-  else { x.font = font(); x.textAlign = "center"; const m = x.measureText(ch), k = em * 1.12 / PAGE.size; x.setTransform(k, 0, 0, k, S / 2 - k * (PAGE.x + (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2), S / 2 - k * (lineOf(ch) + (m.actualBoundingBoxDescent - m.actualBoundingBoxAscent) / 2)); ink(x, ch); x.setTransform(1, 0, 0, 1, 0, 0); }
+  /* with its nekudah or without, as big as goes in the bubble, exactly as on the flat one (art.js). SIZE: how many bubbles across the box is */
+  const p = inBubble(ch), k = S / 2 / SIZE / 100; x.setTransform(k * p.u, 0, 0, k * p.u, S / 2 + p.x * k, S / 2 + p.y * k); ink(x, ch, true, 0, true); x.setTransform(1, 0, 0, 1, 0, 0);
   const a = x.getImageData(0, 0, S, S).data, INF = 1e9;
   const far = want => {
     const d = new Float64Array(S * S), f = new Float64Array(S), v = new Int32Array(S), z = new Float64Array(S + 1);
@@ -451,7 +301,6 @@ async function start(){
   canvas.className = "deep3d"; canvas.setAttribute("aria-hidden", "true");
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, powerPreference: "low-power" });
   if(!gl) throw new Error("no WebGL 2");
-  await document.fonts.load(font(100), "A");
 
   const program = (vs, fs) => {
     const p = gl.createProgram();
@@ -467,25 +316,31 @@ async function start(){
     for(let i = 0; i < n; i++){ const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); }
     return { p, u };
   };
-  const P = { bed: program(FULL, SEABED), mesh: program(MESH_V, MESH_F), shadow: program(QUAD_V, SHADOW_F),
-              bubble: program(QUAD_V, BUBBLE_F), fish: program(QUAD_V, FISH_F), copy: program(FULL, COPY_F) };
+  const P = { bed: program(FULL, STREET), shadow: program(QUAD_V, SHADOW_F),
+              bubble: program(QUAD_V, BUBBLE_F), bird: program(QUAD_V, BIRD_F), copy: program(FULL, COPY_F) };
 
   const quad = gl.createVertexArray(), qb = gl.createBuffer();
   gl.bindVertexArray(quad); gl.bindBuffer(gl.ARRAY_BUFFER, qb);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  const sea = gl.createVertexArray(), sb = gl.createBuffer(); let seaN = 0;
-  gl.bindVertexArray(sea); gl.bindBuffer(gl.ARRAY_BUFFER, sb);
-  [[3, 0], [3, 12], [3, 24], [2, 36]].forEach(([n, at], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 44, at); });
+
+  /* the street: one picture for a screen held upright and one for a screen on its side. Whichever is needed, and the other one once he turns it */
+  const back = gl.createTexture(), PLACES = ["tall", "wide"]; let shown = "", asked_ = "", size_ = [1, 1];
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, back); for(const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.activeTexture(gl.TEXTURE0);
+  async function street(which){
+    if(asked_ === which) return; asked_ = which; const im = new Image(); im.src = `art/street-${which}.webp`; await im.decode(); if(asked_ !== which) return;
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, back); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE0); shown = which; size_ = [im.naturalWidth, im.naturalHeight];
+  }
+  await street(PLACES[+(innerWidth > innerHeight)]);
 
   /* The one he has found is the same solid friend he knows from the train, so it is drawn
-     by the same hand. No sun reaches down here to throw its shadow; the seabed gets one instead. */
+     by the same hand. It throws no shadow of its own; the pavement gets one instead. */
   const who = people(gl, program), noShade = new Float32Array([0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,5,1]), noShadow = gl.createTexture();
   gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, noShadow); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, 1, 1);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.activeTexture(gl.TEXTURE0);
 
   const scene = gl.createTexture(), soft = gl.createFramebuffer(), sharp = gl.createFramebuffer();
-  const colour = gl.createRenderbuffer(), depth = gl.createRenderbuffer();
+  const colour = gl.createRenderbuffer();
   const samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
 
   const glyphs = new Map();
@@ -501,10 +356,10 @@ async function start(){
     return t;
   }
 
-  let sw = 0, sh = 0, spx = 1, fine = 1;     /* the sea's own size, a little softer than the bubbles: far less work, and the letters stand out */
-  let W = 0, H = 0, px = 0, F = 1, floor = 0, unit = 1, zed = [0, 0], cap = 2, lost = false;
+  let sw = 0, sh = 0, spx = 1, fine = 1;     /* the street's own size, a little softer than the bubbles: far less work, and the letters stand out */
+  let W = 0, H = 0, px = 0, F = 1, floor = 0, unit = 1, cap = 2, lost = false;
   let t = 40, eye = 0, want = 0, yaw = .42, tail = 0, slow = 0, seen = 0;
-  let pops = [], drops = [], feet = [], queue = [];
+  let pops = [], drops = [], queue = [];
   const r = dice(3), specks = Array.from({ length: 16 }, () => ({ x: r(), y: r(), d: .5 + r() * 1.9, s: .05 + r() * .09, v: .5 + r() * .5 }));
   canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); lost = true; only = null; });
 
@@ -516,7 +371,7 @@ async function start(){
     canvas.width = Math.round(W * px); canvas.height = Math.round(H * px);
     spx = Math.max(Math.min(1, px), px * .66); sw = Math.round(W * spx); sh = Math.round(H * spx);
     F = H * 1.05 + W * .22; floor = H * 1.045; unit = Math.min(W, H * 1.15) / 10;
-    const a = (F - 300) / F, b = (F + F * 5) / F, k = 2 / (1 / b - 1 / a); zed = [-1 - k / a, k];
+street(PLACES[+(W > H)]).catch(() => {});
     gl.bindTexture(gl.TEXTURE_2D, scene);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, sw, sh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
@@ -526,10 +381,6 @@ async function start(){
     gl.bindFramebuffer(gl.FRAMEBUFFER, soft);
     gl.bindRenderbuffer(gl.RENDERBUFFER, colour); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGBA8, sw, sh);
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, colour);
-    gl.bindRenderbuffer(gl.RENDERBUFFER, depth); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.DEPTH_COMPONENT24, sw, sh);
-    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
-    let mesh; ({ mesh, feet } = build(W, H, [W / 2, H * .36], F, floor, unit)); seaN = mesh.length / 11;
-    gl.bindBuffer(gl.ARRAY_BUFFER, sb); gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW);
     return true;
   }
 
@@ -559,14 +410,14 @@ async function start(){
   }
   const mini = (x, y, s, a) => { f1("uMini", 1); f1("uOnly", 0); f1("uA", a); f1("uSeed", x); at(x, y, s, s); };
 
-  function swim(fish, dt){
-    const turn = fish.dir > 0 ? .42 : Math.PI - .42;            /* half turned to him, always */
+  function fly(bird, dt){
+    const turn = bird.dir > 0 ? .42 : Math.PI - .42;            /* half turned to him, always */
     yaw += (turn - yaw) * (dt ? Math.min(1, dt * 4.2) : 1);
-    tail += dt * (fish.happy > 0 ? 15 : 6.5);
-    use(P.fish);
-    gl.uniform4f(P.fish.u.uLook, fish.look[0], -fish.look[1], fish.lid, Math.min(1, fish.happy * 2));
-    gl.uniform3f(P.fish.u.uTurn, yaw, fish.tilt, tail);
-    at(fish.x, fish.y, 62 * fish.k * 1.45, 62 * fish.k * 1.45);
+    tail += dt * (bird.happy > 0 ? 17 : 9);
+    use(P.bird);
+    gl.uniform4f(P.bird.u.uLook, bird.look[0], -bird.look[1], bird.lid, Math.min(1, bird.happy * 2));
+    gl.uniform3f(P.bird.u.uTurn, yaw, bird.tilt, tail);
+    at(bird.x, bird.y, 62 * bird.k * 1.45, 62 * bird.k * 1.45);
   }
 
   function meetings(list, dt, calm){
@@ -582,8 +433,8 @@ async function start(){
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, glyph("")); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, scene);
   }
 
-  /* items: pop.js's own bubbles. fish: where he is and what he is looking at. */
-  function draw(host, items, fish, dt, shake, found = [], calm = false){
+  /* items: pop.js's own bubbles. bird: where he is and what he is looking at. */
+  function draw(host, items, bird, dt, shake, found = [], calm = false){
     if(lost) return false;
     if(!size(host)) return true;
     t += dt; seen += dt;
@@ -596,28 +447,21 @@ async function start(){
       else b.ink = dt ? Math.max(0, (b.ink || 0) - dt * 3.4) : 0;
     }
 
-    /* ---- the sea, off to one side, so the bubbles can bend it ---- */
+    /* ---- the street, off to one side, so the bubbles can bend it ---- */
     gl.bindFramebuffer(gl.FRAMEBUFFER, soft); gl.viewport(0, 0, sw, sh); fine = spx;
-    gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
-    gl.bindVertexArray(quad); use(P.bed); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.disable(gl.BLEND); gl.bindVertexArray(quad); use(P.bed);
+    /* it covers the whole screen, from its bottom edge up, with a little to spare at the sides to drift in */
+    { const a = W / H, b = size_[0] / size_[1], x = (a < b ? a / b : 1) * .92, y = (a < b ? 1 : b / a) * .92; gl.uniform4f(P.bed.u.uFit, x, y, (1 - x) / 2, 1 - y); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, back); gl.uniform1i(P.bed.u.uBack, 2); gl.activeTexture(gl.TEXTURE0); }
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     const c = cam();
-    gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE);
-    use(P.shadow);
-    for(const [x, d, s] of feet){
-      const k = F / (F + d);
-      f1("uA", .62 * Math.exp(-d / F * .8)); at(c[0] + (x + s * .25 - c[0]) * k, c[1] + (floor - c[1]) * k + s * k * .04, s * k * 2.1, s * k * .5);
-    }
-    gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.clear(gl.DEPTH_BUFFER_BIT);
-    gl.bindVertexArray(sea); use(P.mesh); gl.uniform2f(P.mesh.u.uZ, ...zed); gl.drawArrays(gl.TRIANGLES, 0, seaN);
-    gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND);
-    gl.bindVertexArray(quad); use(P.shadow);
-    const onSand = (x, y, size, a) => {
+    gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE); use(P.shadow);
+    const below = (x, y, size, a) => {
       const d = F * .10, k = F / (F + d), low = Math.max(0, Math.min(1, y / H));
       f1("uA", a * low * low); at(c[0] + (x - c[0]) * k, c[1] + (floor - c[1]) * k, size * (1.5 - .4 * low), size * .26);
     };
-    for(const b of items) onSand(b.x, b.y, b.r, .30);
-    if(fish) onSand(fish.x, fish.y + H * .1, 80 * fish.k, .55);
-    for(const { r } of found) onSand(r.cx, r.y + r.h, r.w * .62, .9);
+    for(const b of items) below(b.x, b.y, b.r, .30);
+    if(bird) below(bird.x, bird.y + H * .1, 80 * bird.k, .55);
+    for(const { r } of found) below(r.cx, r.y + r.h, r.w * .62, .9);
     use(P.bubble);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, glyph(""));
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
@@ -634,11 +478,11 @@ async function start(){
     use(P.copy); gl.uniform2f(P.copy.u.uDev, canvas.width, canvas.height); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.enable(gl.BLEND);
     use(P.bubble);
-    /* Clear bubbles, then the fish, then the letters. He may swim past behind a
-       letter, but nothing in the sea ever covers one. */
+    /* Clear bubbles, then the bird, then the letters. It may fly past behind a
+       letter, but nothing out there ever covers one. */
     const shaken = b => ({ ...b, x: b.x + shake[0], y: b.y + shake[1] });
     for(const b of items) if(!b.ink) bubble(shaken(b));
-    if(fish) swim(fish, dt);
+    if(bird) fly(bird, dt);
     use(P.bubble);
     for(const b of items) if(b.ink) bubble(shaken(b));
     pops = pops.filter(b => (b.pop += dt / .24) < 1);

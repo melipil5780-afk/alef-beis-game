@@ -20,6 +20,8 @@
   --wood:#c08b4e; --wood-deep:#a9763d; --inside:#5b3f26; --crayon:#e0794a;
   --font-letter:"Baloo 2","Arial Hebrew",ui-rounded,"Trebuchet MS",system-ui,sans-serif;
   --font-ui:"Nunito","Arial Hebrew",system-ui,-apple-system,sans-serif;      /* a letter in a sentence is in the same hand as the ones he plays with */
+  /* what a notch, the round corners and the bar at the bottom take off each side. app.edges() reads them too */
+  --el:env(safe-area-inset-left,0px); --er:env(safe-area-inset-right,0px); --et:env(safe-area-inset-top,0px); --eb:env(safe-area-inset-bottom,0px);
   color-scheme:light;
 }
 *{box-sizing:border-box}
@@ -58,9 +60,8 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
    nearly invisible against it. It is deeper at the bottom now, and light comes
    down from the top, which gives every bubble an edge to be seen against. */
 #field{flex:1 1 auto;min-height:0;position:relative;overflow:hidden;border-radius:22px;
-  background:
-    linear-gradient(185deg,rgba(255,255,255,.55) 0%,rgba(255,255,255,0) 38%),
-    radial-gradient(135% 95% at 50% 112%,#4e9ec4 0%,#73bade 34%,#a7d8ef 68%,#cdeaf8 100%)}
+  background:linear-gradient(rgba(242,248,255,.20),rgba(242,248,255,.20)),url(../art/street-tall.webp) 50% 100%/cover no-repeat #cfe6f6}
+@media (min-aspect-ratio:1/1){#field{background:linear-gradient(rgba(242,248,255,.20),rgba(242,248,255,.20)),url(../art/street-wide.webp) 50% 100%/cover no-repeat #cfe6f6}}
 /* Each bubble gets its own hue (--h, set in pop.js). Soap-bubble colours:
    translucent and light, but actually coloured, so six on screen look like six
    things rather than one thing repeated. The letter is near-black with a white
@@ -130,7 +131,7 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
 .deep .bub.gone{animation:none;opacity:0}
 .deep .bub.hint{animation:hint3d 1.3s ease-in-out}
 @keyframes hint3d{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,0)}50%{box-shadow:0 0 0 7px rgba(255,255,255,.75),0 0 26px 10px rgba(255,255,255,.6)}}
-.deep .fish,.deep .found{opacity:0!important}
+.deep .bird,.deep .found{opacity:0!important}
 .ripple{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;
   border:2.5px solid rgba(255,255,255,.85);pointer-events:none;animation:ripple .6s ease-out forwards}
 @keyframes ripple{to{transform:scale(4.5);opacity:0}}
@@ -157,8 +158,8 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
 #go b{font-weight:800;font-size:clamp(22px,min(7vw,3.9dvh),42px);line-height:1.1;color:#fff;-webkit-text-stroke:7px #3d5a2c;paint-order:stroke fill;white-space:nowrap}
 #go:active i{transform:scale(.95)}
 .hello{position:absolute;left:0;right:0;bottom:max(5vh,14px);display:flex;justify-content:center;align-items:flex-end;gap:min(4vw,34px);pointer-events:none}
-.hello img{height:min(20vh,34vw,300px);width:auto;transform-origin:50% 96%;animation:hello 4.8s ease-in-out infinite}
-.hello img:nth-child(2){animation-delay:.35s}.hello img:nth-child(3){animation-delay:.7s}
+.hello i{height:min(22vh,36vw,300px);aspect-ratio:100/130;transform-origin:50% 96%;animation:hello 4.8s ease-in-out infinite}
+.hello i:nth-child(2){animation-delay:.35s}.hello i:nth-child(3){animation-delay:.7s}
 #start.real{background:#8fd0ee}
 #start.real h1{color:transparent;-webkit-text-stroke:0;filter:none}
 #start.real .hello,#start.real #go svg{display:none}
@@ -171,7 +172,7 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
 @media (min-aspect-ratio:1/1){#start,#scHome{background-position:50% 38%!important}#start{--d:min(17vw,31dvh)}
   #start h1{top:max(5dvh,env(safe-area-inset-top,0px));font-size:min(14.6vw,27dvh)}#start h1 span{display:inline}
   #go{top:37dvh;gap:.5dvh}#go b{font-size:clamp(20px,6.4dvh,44px)}
-  .hello{justify-content:flex-start;padding:0 4vw;gap:1.5vw;bottom:3vh}.hello img{height:min(38vh,20vw,340px)}.hello img:nth-child(2){margin-right:auto}}
+  .hello{justify-content:flex-start;padding:0 4vw;gap:1.5vw;bottom:3vh}.hello i{height:min(38vh,20vw,340px)}.hello i:nth-child(2){margin-left:auto}}
 @keyframes hello{0%,72%,100%{transform:none}76%{transform:scale(1.08,.90)}82%{transform:translateY(-13%) scale(.96,1.05)}88%{transform:scale(1.06,.93)}93%{transform:none}}
 
 /* ---------------- the whole screen ----------------
@@ -182,6 +183,13 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
 .topbar>button{pointer-events:auto}
 .screen>.world,#field{border-radius:0;margin:0;border:0}
 #jar{position:absolute;z-index:8;left:0;right:0;bottom:0;pointer-events:none}
+/* His way out, and her voice once more, for a small finger. What is round it belongs to it as well, the whole of the corner: on a phone
+   1.2 cm each way, on a tablet 1.7 (tools/sizes.mjs). What he plays with is 2 and more. This one may be a little harder to hit by mistake */
+body:not([data-who=big]) .screen:has(>:is(.world,#field))>.topbar>.icon{position:relative;width:var(--way);height:var(--way);border-radius:32%;--way:clamp(56px,7.6vmin,66px)}
+body:not([data-who=big]) .screen:has(>:is(.world,#field))>.topbar>.icon svg{width:54%;height:54%}
+body:not([data-who=big]) .topbar>[data-home]::before{content:"";position:absolute;inset:-16px -12px -12px -18px}
+body:not([data-who=big]) #popAgain::before{content:"";position:absolute;inset:-16px -8px -12px -12px}
+body:not([data-who=big]) #popAsk.chip{font-size:clamp(34px,8.6vmin,64px);border-radius:.45em;padding:2px .45em}
 
 /* ---------------- grown-ups ---------------- */
 #cog{position:fixed;z-index:20;top:calc(env(safe-area-inset-top,0px) + 9px);
@@ -189,6 +197,7 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
   border:0;background:rgba(255,255,255,.6);cursor:pointer;display:flex;align-items:center;
   justify-content:center;color:var(--ink-soft)}
 #cog:focus-visible{outline:3px solid #2b6ea8;outline-offset:2px}
+#cog::before{content:"";position:absolute;inset:-9px}      /* small to look at, and still a centimetre for a grown-up's finger */
 #panel,#panel *{touch-action:pan-y}
 #panel input{-webkit-user-select:text;user-select:text}
 #panel{position:fixed;inset:0;z-index:40;background:rgba(40,36,30,.5);display:flex;
@@ -202,9 +211,10 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
 #panel input[type=text]{width:100%;font:inherit;font-size:16px;padding:10px 12px;
   border:2px solid var(--card-edge);border-radius:10px;background:#fff;color:var(--ink)}
 .letters{display:grid;grid-template-columns:repeat(auto-fit,minmax(36px,1fr));gap:6px;margin-top:6px}
-.letters button{font-family:var(--font-letter);font-weight:800;font-size:18px;padding:7px 0;
+.letters button{min-height:40px;padding:4px 0 2px;
   border:2px solid var(--card-edge);background:#fff;color:var(--ink-soft);border-radius:10px;cursor:pointer}
 .letters button[aria-pressed=true]{background:var(--good);border-color:var(--good);color:#fff}
+.letters button>.sign{display:block;height:31px;width:auto;margin:auto}
 .letters.neks{grid-template-columns:repeat(auto-fit,minmax(74px,1fr))}.letters.neks button{font:600 12.5px/1.2 var(--font-ui,inherit);padding:4px 2px 7px}.letters.neks span{display:block;height:46px}.letters.neks svg{height:100%;overflow:visible;font-family:var(--font-letter);font-weight:800}.letters.neks button:disabled{opacity:.5}.letters.neks button[aria-pressed=true]:disabled{opacity:1}
 .letters button.coming{border-style:dashed;border-color:var(--good);color:var(--ink)}
 #ladder{list-style:none;margin:10px 0 0;padding:0;border:2px solid var(--card-edge);border-radius:12px;background:#fff}
@@ -213,9 +223,9 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
 #ladder b{font-size:13.5px} #ladder span{grid-column:1;font-size:12.5px;color:var(--ink-soft);line-height:1.4}
 #ladder div{grid-column:2;grid-row:1/3;display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;max-width:190px}
 #ladder .none b{color:var(--ink-soft);font-weight:600}
-#ladder i,#order i{font:800 16px/1 var(--font-letter);min-width:26px;padding:6px 5px 4px;border-radius:8px;text-align:center;background:var(--good);color:#fff}
+#ladder i,#order i{min-width:26px;padding:2px 3px 1px;border-radius:8px;text-align:center;background:var(--good);color:#fff}#ladder .sign,#order .sign{display:block;height:25px;width:auto;margin:auto}#order .sign{height:22px}
 #order{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
-#order i{background:#fff;color:var(--ink-soft);font-size:14px;min-width:22px}
+#order i{background:#fff;color:var(--ink-soft);min-width:22px}
 #order i:first-child{color:var(--ink);box-shadow:0 0 0 2px var(--good)}
 .seg{display:flex;gap:6px;margin-top:6px}
 .seg button{flex:1;font:inherit;font-weight:700;font-size:14px;padding:10px;border-radius:10px;
@@ -246,16 +256,15 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
 
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
-/* ---------------- the fish ----------------
-   He swims in FRONT of the bubbles. Behind them he was usually an orange sliver
-   sticking out from under a letter, with his drop shadow falling across the
-   bubble, which reads as a rendering fault and not as a fish. In front he is
-   always whole. He gives way to letters in fish.js so he is not sitting on one,
-   and he never takes a tap: pointer-events:none means a finger aimed at a
-   bubble always gets the bubble, even through him. */
-.fish{position:absolute;left:0;top:0;width:120px;height:80px;pointer-events:none;
-  z-index:2;will-change:transform;filter:drop-shadow(0 6px 10px rgba(20,70,100,.22))}
-.fish svg{display:block;transform-origin:50% 50%}
+/* ---------------- the dove ----------------
+   It flies in FRONT of the bubbles. Behind them it was usually a sliver sticking
+   out from under a letter, which reads as a rendering fault and not as a bird. In
+   front it is always whole. It gives way to letters in bird.js so it is not sitting
+   on one, and it never takes a tap: pointer-events:none means a finger aimed at a
+   bubble always gets the bubble, even through it. */
+.bird{position:absolute;left:0;top:0;width:120px;height:80px;pointer-events:none;
+  z-index:2;will-change:transform;filter:drop-shadow(0 6px 8px rgba(40,60,90,.28))}
+.bird svg{display:block;transform-origin:50% 50%}
 /* behind a bubble with a letter on it, though, as he is in 3D: a letter is never covered, not for a moment */
 .bub{z-index:3}.bub.plain{z-index:1}
 
@@ -287,7 +296,7 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
 #scHome{position:relative}
 #scHome.real{background:#8fd0ee}
 #scHome.real>.menu{opacity:1!important;position:absolute;inset:0;display:block;--w:min(46vw,21.5dvh)}
-#scHome.real .tile{position:absolute;left:calc(var(--x) - var(--w)/2);bottom:calc(100% - var(--y));width:var(--w);height:calc(var(--w)*1.24 + var(--l));aspect-ratio:auto;--l:clamp(20px,3.6dvh,34px);background:none;border:0;border-radius:26px;box-shadow:none;transform:none;transition:none}
+#scHome.real .tile{position:absolute;left:clamp(var(--el) + 4px,var(--x) - var(--w)/2,100% - var(--er) - var(--w) - 4px);bottom:max(100% - var(--y),var(--eb) + 4px);width:var(--w);height:calc(var(--w)*1.24 + var(--l));aspect-ratio:auto;--l:clamp(20px,3.6dvh,34px);background:none;border:0;border-radius:26px;box-shadow:none;transform:none;transition:none}
 #scHome.real :is(.shot,.who){display:none}
 #scHome.real .tile b{height:var(--l);font-size:clamp(15px,2.5dvh,25px);color:#fff;-webkit-text-stroke:5px #3d5a2c;paint-order:stroke fill;pointer-events:none}
 #scHome.real [data-game=pop]{--x:27%;--y:98%}#scHome.real [data-game=train]{--x:72%;--y:83%}#scHome.real [data-game=honey]{--x:27%;--y:67%}#scHome.real [data-game=blast]{--x:73%;--y:51%}
@@ -379,6 +388,8 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
 /* ---------------- letters with eyes, and pictures ---------------- */
 .friend{display:block;width:100%;height:100%;overflow:visible;transform-origin:50% 92%;font-family:var(--font-letter);font-weight:800}
 .eye{transform-box:fill-box;transform-origin:center;animation:blink 4.6s infinite}
+/* not all of them at the same moment */
+:is(.guest,.waiting,.wagon,.bub,.pad,.nek):nth-of-type(2n) .eye{animation-delay:-1.7s}:is(.guest,.waiting,.wagon,.bub,.pad,.nek):nth-of-type(3n) .eye{animation-delay:-3.1s}
 .pupil{transition:transform .15s}
 @keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}
 .shut{display:none}.asleep .shut{display:block}.asleep .eyes{display:none}
@@ -394,11 +405,11 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
 .world>i{position:absolute;display:block;pointer-events:none}
 .world button{border:0;background:none;padding:0;cursor:pointer}
 
-/* ---------------- the train ---------------- */
-/* Five places for the tunnel to come out in. Only the colours change. */
+/* ---------------- the Mitzvah Tank of the little ones, and the Mitzvah Train (data-ride) ---------------- */
+/* Five places to drive in. Only the colours change. */
 #train{--s1:#a9d9f0;--s2:#e4f4fb;--far:var(--s2);--sun:#ffe08a;--h1:#9ed08c;--h2:#8bc67c;--g1:#78bd74;--g2:#56a053;--t1:#5fa95b;--t2:#7cc06f;--f1:#fff;--f2:#ffc2d6;
   background:linear-gradient(var(--s1),var(--s2) 40%,var(--far) 40%)}
-#train[data-place=seaside]{--s1:#8fd3f2;--s2:#d8f1fa;--far:#57b3d6;--h1:transparent;--h2:transparent;--g1:#f5dfa6;--g2:#e6c57d;--t1:#ef7f5a;--t2:#f6c94f;--f1:#fffaf0;--f2:#f2a07b}
+#train[data-place=eretz]{--s1:#7cc6ef;--s2:#eaf3ee;--h1:#d3cd9a;--h2:#c0bb84;--g1:#d6cf95;--g2:#b9b46c;--t1:#7f9a58;--t2:#93ab68;--f1:#fff;--f2:#e8605a}
 #train[data-place=autumn]{--s1:#b9dcec;--s2:#fbeed3;--h1:#e8bf6d;--h2:#dba653;--g1:#cfae55;--g2:#b18d3c;--t1:#e0713a;--t2:#efa03c;--f1:#ffe9b0;--f2:#d9622f}
 #train[data-place=night]{--s1:#3b5599;--s2:#92a9de;--sun:#fff6d6;--h1:#5a7fb0;--h2:#4c70a3;--g1:#4a8a72;--g2:#36705c;--t1:#356e63;--t2:#3f7f70;--f1:#dff0ff;--f2:#c9b8f2}
 #train[data-place=snow]{--s1:#bcd9ea;--s2:#f3f9fc;--h1:#dcebf4;--h2:#cbdfeb;--g1:#fbfeff;--g2:#d9e8f1;--t1:#8dbfb1;--t2:#a9d1c5;--f1:#d5e7f1;--f2:#c3dcea}
@@ -423,35 +434,74 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
   linear-gradient(90deg,transparent 66px,#8d6b45 66px 74px,transparent 74px 282px,#8d6b45 282px 289px,transparent 289px) 0 100%/420px 30px repeat-x}
 @keyframes go-trees{to{transform:translateX(-420px)}}
 #train .grass{left:0;width:calc(100% + 240px);top:52%;bottom:0;animation:go-grass 1s linear infinite paused;
-  background:radial-gradient(circle,#fff6c9 0 3px,var(--f1) 3.5px 7px,transparent 7.5px) 22px 26px/240px 176px,
-  radial-gradient(circle,#fff6c9 0 2px,var(--f2) 2.5px 6px,transparent 6.5px) 120px 96px/240px 214px,linear-gradient(var(--g1),var(--g2))}
+  background:radial-gradient(circle,#fff6c9 0 3px,var(--f1) 3.5px 7px,transparent 7.5px) 22px 106px/240px 176px,
+  radial-gradient(circle,#fff6c9 0 2px,var(--f2) 2.5px 6px,transparent 6.5px) 120px 156px/240px 214px,
+  repeating-linear-gradient(90deg,var(--fence,#fff) 0 7px,transparent 7px 20px) 0 58px/240px 30px repeat-x,linear-gradient(transparent 0 66px,var(--fence,#fff) 66px 70px,transparent 70px 78px,var(--fence,#fff) 78px 82px,transparent 82px),
+  radial-gradient(circle at 60px 34px,var(--t1) 0 25px,transparent 26px) 0 132px/240px 60px repeat-x,radial-gradient(circle at 92px 40px,var(--t2) 0 19px,transparent 20px) 0 132px/240px 60px repeat-x,linear-gradient(var(--g1),var(--g2))}
+#train[data-place=snow]{--fence:#b98a5e}
+/* the train goes through open country, and a brook runs along beside it */
+#train[data-ride=train] .grass{--water:#5bb0de;background:radial-gradient(circle,#fff6c9 0 3px,var(--f1) 3.5px 7px,transparent 7.5px) 22px 46px/240px 60px repeat-x,linear-gradient(90deg,transparent 0 40px,#fff9 40px 96px,transparent 96px 150px,#fff9 150px 178px,transparent 178px) 0 128px/240px 3px repeat-x,linear-gradient(90deg,transparent 0 96px,#fff9 96px 136px,transparent 136px) 0 148px/240px 3px repeat-x,
+  linear-gradient(transparent 0 104px,#d8c690 104px 110px,var(--water) 110px 166px,#d8c690 166px 172px,transparent 172px),radial-gradient(circle,#fff6c9 0 2px,var(--f2) 2.5px 6px,transparent 6.5px) 120px 186px/240px 90px,linear-gradient(var(--g1),var(--g2))}
+#train[data-ride=train][data-place=snow] .grass{--water:#c4dcec}#train[data-ride=train][data-place=night] .grass{--water:#2f5c9c}
 @keyframes go-grass{to{transform:translateX(-240px)}}
-#train .rails{left:0;width:calc(100% + 30px);top:calc(52% - 2px);height:16px;border-top:6px solid #6b5a45;animation:go-rails .125s linear infinite paused;
-  background:repeating-linear-gradient(90deg,#8d6b45 0 12px,transparent 12px 30px)}
-@keyframes go-rails{to{transform:translateX(-30px)}}
-#train .tunnel{left:0;top:-4%;bottom:0;z-index:5;pointer-events:auto;background:
-  radial-gradient(circle,#fff6c9 0 3px,#fff 3.5px 8px,transparent 8.5px) 40px 30px/170px 150px,radial-gradient(circle,#b4dc9f 0 26px,transparent 27px) 90px 70px/210px 190px,linear-gradient(#93c981,#66a75f)}
-#train .tunnel::before,#train .tunnel::after{content:"";position:absolute;left:0;top:calc(54.5% - var(--door));width:26px;height:var(--door);border-radius:8px 8px 0 0;
-  background:repeating-linear-gradient(#c4bbaa 0 20px,#a89e8c 20px 23px)}
-#train .tunnel::after{left:auto;right:0}
-#train.real .tunnel{pointer-events:none}
-#train.real{background:none}#train.real.dim{background:#2b1c13}      /* what the picture fades to, going in and coming out. Only then: it used to show as a dark thread round the corners */
+/* the road */
+#train .rails{left:0;width:calc(100% + 120px);top:calc(52% - 14px);height:62px;animation:go-rails .5s linear infinite paused;
+  background:linear-gradient(90deg,#fff6cd 0 62px,transparent 62px) 0 3px/120px 4px repeat-x,linear-gradient(#7d838c 0 41px,#f5f3ec 41px 44px,#7d838c 44px 55px,#f0ebdd 55px)}
+@keyframes go-rails{to{transform:translateX(-120px)}}
+/* the Mitzvah Train's: rails on their sleepers */
+#train[data-ride=train] .rails{width:calc(100% + 60px);top:calc(52% - 6px);height:26px;animation:go-sleepers .25s linear infinite paused;
+  background:linear-gradient(#7b828c 0 5px,transparent 5px),repeating-linear-gradient(90deg,#8d6b45 0 14px,transparent 14px 30px) 0 0/100% 15px no-repeat,#b9ac93}
+/* The pavement they wait on, or the platform. It belongs to the stop: when they drive off it stays behind, and then comes the grass. It never gets
+   as far as its end, so that it can't begin again on the way (train.js puts it back at the next stop) */
+#train .stop{left:0;width:calc(100% + 60px);top:calc(52% + 20px);bottom:3%;border-radius:0 56px 56px 0;animation:go-stop 60s linear infinite paused;
+  background:linear-gradient(#f0ebdd 0 7px,transparent 7px),linear-gradient(90deg,#0000 0 117px,#0000001c 117px) 0 7px/120px 100% repeat-x,#d9d3c4}
+#train[data-ride=train] .stop{top:calc(52% + 12px);background:linear-gradient(#efe6d2 0 8px,#ffcf3d 8px 14px,#d9d0ba 14px)}
+@keyframes go-stop{to{transform:translateX(-14400px)}}
+@media (prefers-reduced-motion:reduce){#train.out .stop{visibility:hidden}}
+@keyframes go-sleepers{to{transform:translateX(-60px)}}
+/* the Beis Hamikdash on its mountain, over the end of the rails. Nearer after every mitzvah */
+#train .goal{display:none;right:6%;top:11%;width:21vmin;height:18vmin;pointer-events:auto;cursor:pointer;transition:transform 2.4s ease-out;transform-origin:70% 100%}
+#train .goal::before{content:"";position:absolute;left:-45%;right:-45%;top:80%;height:40vh;background:radial-gradient(ellipse 50% 100% at 50% 100%,color-mix(in srgb,var(--h1) 70%,#ffe9a0) 99%,transparent)}
+#train .goal::after{content:"";position:absolute;inset:0;background:url(../art/things/mikdash.webp) 50% 100%/contain no-repeat;filter:drop-shadow(0 0 12px #fff1a8) drop-shadow(0 0 26px #ffe27a)}
+#train[data-ride=train] .goal{display:block}
+#train[data-near="1"] .goal{transform:scale(1.3)}#train[data-near="2"] .goal{transform:scale(1.6)}#train[data-near="3"] .goal{transform:scale(1.9)}
+#train.inside .goal{visibility:hidden}
+#train[data-ride=train] .sunny{right:auto;left:9%}#train[data-ride=train] .cloud{animation-name:drift-less}#train[data-ride=train] .c1{left:4%}#train[data-ride=train] .c2{left:min(30%,24vh);top:27%}@media (max-aspect-ratio:1/1){#train[data-ride=train] .c2{left:-3%;top:25%}}@keyframes drift-less{to{transform:translateX(24px)}}      /* none ever goes in front of it */
+#train[data-place=snow] :is(.rails,.stop){filter:brightness(1.08) saturate(.7)}#train[data-place=night] :is(.rails,.stop){filter:brightness(.72) saturate(1.2) hue-rotate(180deg)}
+/* in the home, or at its door, when there is no 3D */
+#train .indoors{inset:0;z-index:5;pointer-events:auto;background:linear-gradient(#0000 0 66%,#a4703f22 66% 67%,#c98f55 67%),repeating-linear-gradient(90deg,#f8e9c8 0 34px,#f2dfb6 34px 68px)}
+#train .indoors::after{content:"";position:absolute;left:8%;right:8%;top:55.5%;height:15%;border-radius:10px 10px 4px 4px;background:linear-gradient(#fff,#f1ece0);border-bottom:5px solid #e0b94e;box-shadow:0 12px 24px #0002}
+#train .indoors[data-door="1"]{background:linear-gradient(#0000 0 66%,#d9d3c4 66%),repeating-linear-gradient(0deg,#0000 0 16px,#fff3 16px 18px),#b5563d}#train .indoors[data-door="1"]::after{left:36%;right:auto;width:44%;top:18%;height:48%;border:10px solid #f6efe0;border-bottom:0;background:#b06a35}
+.deed{position:absolute;z-index:6;animation:popin .5s cubic-bezier(.3,1.7,.5,1) backwards}.deed .pic{display:block;width:100%;height:100%;font-size:inherit}.deed img{display:block;width:100%;height:100%;object-fit:contain;object-position:50% 100%}
+#train:not(.real) .deed:not(.done) .pic{animation:eager 1.2s ease-in-out infinite}#train:not(.real) .deed.done img{filter:drop-shadow(0 0 18px #ffe27a) drop-shadow(0 0 34px #ffd34d)}#train:not(.real) .deed[data-thing=candles]:not(.done) img{filter:brightness(.62) saturate(.5)}
+.guest{position:absolute;z-index:6;animation:hopin .5s cubic-bezier(.3,1.5,.5,1) backwards}
+/* they are there */
+#train .arrived{background:url(../art/things/mikdash.webp) 50% 42%/min(92%,72vh) auto no-repeat,radial-gradient(circle at 50% 40%,#fffbe0 0 12%,#ffefb0 30%,#ffe9a400 62%),linear-gradient(#8fbdf2,#ffe7b0 52%,#efe0c0 52%,#e2d0a8)}
+#train .arrived::after{content:none}
+.guest.dancing{animation:hopin .5s cubic-bezier(.3,1.5,.5,1) calc(var(--late,0s) + .3s) backwards,rejoice 1.1s ease-in-out calc(var(--late,0s) + .9s) infinite}
+@keyframes rejoice{0%,100%{transform:none}25%{transform:translate(5%,-15%) rotate(5deg)}50%{transform:none}75%{transform:translate(-5%,-15%) rotate(-5deg)}}
+#train.real{background:none}#train.real.dim{background:#f7e9c9}      /* what the picture fades to, going in and coming out. Only then: it used to show as a thread round the corners */
 #train .flower{width:46px;height:46px;margin:-23px 0 0 -23px;z-index:1;animation:popin .45s cubic-bezier(.3,1.7,.5,1)}
 #train .balloon{width:58px;height:87px;margin:-40px 0 0 -29px;z-index:1;pointer-events:auto;cursor:pointer;animation:upaway 5.6s ease-in forwards}
-#train .flower svg,#train .balloon svg{display:block;width:100%}
+#train .flower svg,#train .balloon svg,#train .glint svg{display:block;width:100%}
+#train .glint{position:absolute;width:132px;height:132px;margin:-66px 0 0 -66px;z-index:7;pointer-events:none;animation:glint 1.15s ease-out both}
+@keyframes glint{0%{transform:scale(.2) rotate(-30deg)}60%{opacity:1}100%{transform:scale(1.15) rotate(25deg);opacity:0}}
 @keyframes upaway{0%{transform:scale(0)}8%{transform:scale(1.1)}12%{transform:none}50%{transform:translate(18px,-20vh)}100%{transform:translate(-10px,-85vh)}}
 /* Drawn for real (stage.js): everything stays where it is, see-through, so a finger
    lands on exactly what he sees. */
 .real3d{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;border-radius:inherit}
 .real>:not(.real3d){opacity:0!important}
-#train.real>:is(.hills,.trees,.grass,.rails,.stars,.flakes){display:none}
+#train.real>:is(.hills,.trees,.grass,.rails,.stop,.stars,.flakes){display:none}
+#train.real .goal{transition:none;transform:none;z-index:1}
 .train{position:absolute;display:flex;align-items:flex-end;z-index:2;will-change:transform}
 .wagon,.engine{position:relative;flex:0 0 auto;display:block}
 .wagon>svg,.engine>svg{display:block;width:100%;overflow:visible;font-family:var(--font-letter);font-weight:800}
+.wagon>svg:last-child{position:relative}      /* the wall with the window in it is over whoever looks out of it */
+.wagon>.room{position:absolute;left:0;bottom:0}
 .seat{position:absolute;left:8%;bottom:88%;display:block}
 /* with dots under him he sits higher: behind the rim a sheva would lose one, and be a chirik */
 .seat.high{bottom:92%}
-#train.real .seat.high{bottom:107%}
+#train.real[data-ride=tank] .seat.high{bottom:107%}
 .wagon.wanted>svg{filter:drop-shadow(0 0 5px #fff) drop-shadow(0 0 9px #ffe27a)}
 .wheel{transform-box:fill-box;transform-origin:center}
 .rolling .wheel{animation:turn .7s linear infinite}
@@ -468,13 +518,14 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
 .world>.puff{border-radius:50%;background:#fff;z-index:4;animation:puff 1.3s ease-out forwards}
 @keyframes puff{from{transform:scale(.4);opacity:.95}to{transform:translate(-40px,-90px) scale(1.7);opacity:0}}
 
-/* ---------------- honey letters, and blast off ---------------- */
-#honey,#blast{background:linear-gradient(#a9dff8,#eef8f0 48%,#80c763 48.2%,#5fae4e)}
+/* ---------------- honey letters, and the siddur ---------------- */
+#honey,#blast{background:#8fd0ee url(../art/cheder-tall.webp) 50% 100%/cover}#blast{background-image:url(../art/field-tall.webp)}
+@media (min-aspect-ratio:1/1){#honey{background-image:url(../art/cheder-wide.webp)}#blast{background-image:url(../art/field-wide.webp)}}
 #honey.real,#blast.real{background:#8fd0ee}
 .spot{position:absolute;z-index:1;transform-origin:50% 92%}
 .spot .friend{position:absolute;inset:0;width:100%;height:100%}
 .spot canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#honey:not(.real) .spot .friend{opacity:.55}#honey:not(.real) .spot.full .friend{opacity:1}#honey:not(.real) .spot.full canvas{opacity:.55}
+#honey:not(.real) .spot .friend{opacity:.55}#honey:not(.real) .spot.full .friend{opacity:1}#honey:not(.real) .spot.full canvas{opacity:.86;transform-origin:50% 92%;animation:dance .62s ease-in-out .3s 5}
 .spot.full .friend{animation:dance .62s ease-in-out .3s 5}
 @keyframes dance{0%,100%{transform:rotate(-7deg)}25%{transform:translateY(-7%) scale(.97,1.05)}50%{transform:rotate(7deg)}75%{transform:translateY(-7%) scale(.97,1.05)}}
 .spot .pic{position:absolute;right:-4%;top:-16%;font-size:clamp(76px,25vmin,160px);animation:popin .45s cubic-bezier(.3,1.7,.5,1)}
@@ -483,8 +534,8 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
 .spot.full .twin .friend{opacity:1;animation:none}
 @media (min-aspect-ratio:1/1){.spot .twin{right:auto;left:102%;top:4%}}
 /* "Kometz ... Beis ... bo": what she isn't saying just now is pale (tell.js). The 3D ones do the same in stage.js */
-.friend[data-lit=mark] .let text{fill:#eae4d8}
-.friend[data-lit=letter] .mark,.friend[data-lit=letter] .mark text{fill:#bfb19a}      /* small: as pale as the letter it would be gone */
+.friend[data-lit=mark] .let *{fill:#eae4d8}
+.friend[data-lit=letter] .mark{fill:#bfb19a}      /* small: as pale as the letter it would be gone */
 @keyframes popin{from{transform:scale(0) rotate(-40deg)}}
 .world>.spoon{left:0;top:0;z-index:5;transform-origin:50% 92%}.spoon img{display:block;width:100%;height:auto}.bowl svg,.sweet svg,.nek svg{display:block;width:100%;height:auto;overflow:visible}
 .world>.bowl{z-index:2;right:3%;bottom:1.5%;width:clamp(86px,26vmin,170px)}
@@ -493,13 +544,17 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
 @keyframes drip{to{transform:translateY(var(--fall)) scale(.8,1.3);opacity:.2}}
 .pad{position:absolute;z-index:2;animation:hopin .5s cubic-bezier(.3,1.5,.5,1) backwards}.pad .friend,.star .friend{display:block;width:100%;height:100%}
 .pad.lit,.pad.off,.pad.afloat{animation:none;z-index:4}
+/* Each is in the air over its open siddur, and moves a little up and down there: it has no feet, for nobody stands on a siddur */
+#blast .feet{display:none}.pad .friend{animation:hover 1.7s ease-in-out infinite alternate}.pad:nth-of-type(2n) .friend{animation-delay:-.9s}.pad:nth-of-type(3n) .friend{animation-delay:-1.5s}@keyframes hover{from{translate:0 1.5%}to{translate:0 -2.5%}}
+/* without 3D: a photograph of the shtender with the siddur on it */
+.shtender{position:absolute;z-index:1;aspect-ratio:1;pointer-events:none;background:url(../art/things/shtender.webp) 50% 50%/100% 100% no-repeat}#blast.real .shtender{display:none}
 #blast:not(.real) .pad.near .friend,#blast:not(.real) .pad.called .friend{filter:drop-shadow(0 0 14px #ffe45c) drop-shadow(0 0 14px #ffe45c)}
 #blast:not(.real)::before{content:"";position:absolute;inset:0;opacity:var(--up,0);background:radial-gradient(circle at 20% 24%,#fff 0 2px,transparent 3px) 0 0/110px 130px,linear-gradient(#141c4d,#5a4a9c)}
-.nek{position:absolute;z-index:5;touch-action:none}.nekudah .tile{fill:#fff6e0;stroke:#e7cf9a;stroke-width:2.5}.nekudah .sign{fill:#3b2a86;font-family:var(--font-letter);font-weight:800;paint-order:stroke;stroke:#fff;stroke-width:5;stroke-linejoin:round}.nek.called .nekudah{filter:drop-shadow(0 0 10px #ffe45c) drop-shadow(0 0 12px #ffe45c)}
+.nek{position:absolute;z-index:5;touch-action:none}.nek::before{content:"";position:absolute;inset:-6px}.nek.one::before{inset:-14px}.nekudah .tile{fill:#fff6e0;stroke:#e7cf9a;stroke-width:2.5}.nekudah .sign{fill:#3b2a86;font-family:var(--font-letter);font-weight:800;paint-order:stroke;stroke:#fff;stroke-width:5;stroke-linejoin:round}.nek.called .nekudah{filter:drop-shadow(0 0 10px #ffe45c) drop-shadow(0 0 12px #ffe45c)}
 .afloat .friend{animation:afloat 3.4s ease-in-out infinite}@keyframes afloat{0%,100%{transform:translateY(-3%) rotate(-4deg)}50%{transform:translateY(3%) rotate(4deg)}}
 .world .treat{position:absolute;pointer-events:none;z-index:6;line-height:1;display:flex;align-items:center;justify-content:center;animation:popin .45s cubic-bezier(.3,1.7,.5,1)}
 .world .star{position:absolute;z-index:4}
-.hello{direction:rtl}.hello b{font:800 min(17vh,28vw,240px)/1 var(--font-letter);color:#1c86d1;-webkit-text-stroke:10px #fff;paint-order:stroke fill;animation:hello 4.8s ease-in-out infinite}.hello b:nth-child(1){color:#f2542d}.hello b:nth-child(3){color:#2f9e44}
+.hello{direction:rtl}
 #jar{direction:rtl}
 .line{position:absolute;inset:0;pointer-events:none}
 .rope{position:absolute;left:-4%;right:-4%;top:-16px;height:34px;border-bottom:4px solid #c9a06a;border-radius:50%}
@@ -567,7 +622,7 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
 #town:not(.real) .street{border-bottom:calc(var(--h)*.09) solid #4f9271}#town:not(.real) .street.shut{border-color:#3e6f74}#town:not(.real) .street.later .homes{opacity:.42}#town:not(.real) .street.now{background:linear-gradient(transparent,#ffe27a44)}
 /* the sign of the street, at the end where it begins: on the right */
 .street .what{position:absolute;right:1.2%;bottom:16%;width:min(9.6%,calc(var(--h)*.72));aspect-ratio:1;border-radius:26%;background:#fffdf4;color:#2b2722;display:grid;place-items:center;box-shadow:0 0 0 2px #1f6fd0,0 2px 6px #0005}
-.street .what svg{width:86%;height:86%;overflow:visible}.street .what b{font:800 calc(var(--h)*.44)/1 var(--font-letter)}.street.later .what{opacity:.38}
+.street .what svg{width:86%;height:86%;overflow:visible}.street.later .what{opacity:.38}
 #town.real>.street,#town.real>.gate{opacity:1!important}#town.real .street :is(.homes,.end){visibility:hidden}#town.real .gate img{visibility:hidden}
 #town .rv{pointer-events:none;height:auto;aspect-ratio:202/116;z-index:2}
 .gate{left:max(8px,env(safe-area-inset-left,0px));bottom:max(6px,env(safe-area-inset-bottom,0px));width:clamp(72px,11dvh,112px);z-index:3;color:#fff}.gate .pic img{display:block;width:100%;height:auto}.gate b{position:absolute;left:0;right:0;bottom:0;font:800 clamp(13px,2.1dvh,20px)/1.1 var(--font-letter);-webkit-text-stroke:4px #234a3a;paint-order:stroke fill}

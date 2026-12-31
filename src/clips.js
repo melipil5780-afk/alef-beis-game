@@ -416,6 +416,24 @@ export const CLIPS = {
   "kubutz-vov",
   "kubutz-yud",
   "kubutz-zayin"
+ ],
+ "van": [
+  "van-apple",
+  "van-candles",
+  "van-challah",
+  "van-esrog",
+  "van-fruit",
+  "van-here",
+  "van-kiddush",
+  "van-lulav",
+  "van-matzah",
+  "van-megillah",
+  "van-menorah",
+  "van-mezuzah",
+  "van-mishloach",
+  "van-moshiach",
+  "van-shofar",
+  "van-siddur"
  ]
 };
 

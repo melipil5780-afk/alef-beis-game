@@ -18,7 +18,9 @@
  *     nobody has touched it for a while. They never stop a round. He gets to the end of it, and
  *     then it is night: no countdown and no warning, which are harder on a small child than
  *     an end that simply comes (docs/teaching-model.md, 6e).
- *   - A round he leaves half way changes nothing: the same places are there. */
+ *   - A round he leaves half way changes nothing: the same places are there.
+ *   - A place that is `shut` isn't shown yet. That is only ever the siddur, and only until he knows two letters by themselves
+ *     (joins() in learn.js). Once it is open it stays open. */
 export const GAMES = ["pop", "honey", "blast", "train"];
 export const FINDS = ["pop", "blast", "train"];
 export const CHOICES = [2, 3, 4], MINUTES = [5, 10, 15, 20, 30, 0], USUAL = 10;      /* 0: no bedtime */
@@ -52,20 +54,20 @@ const best = (p, of) => [...of].sort((a, b) => (p.score[b] || 0) - (p.score[a] |
 
 /* { places: the ones the path leads to, in the order they stand, next: the new one among them, back: the one he has just come from, if he may
    want it again and it is not one of them } */
-export function offer(p, many = 2){
+export function offer(p, many = 2, shut = []){
   if(many >= GAMES.length) return { places: [...GAMES], next: "", back: "" };
-  const calm = p.last && !finds(p.last), ok = g => !calm || finds(g);
-  const fav = p.fav || GAMES[0], first = ok(fav) ? fav : best(p, FINDS);
+  const calm = p.last && !finds(p.last), ok = g => !shut.includes(g) && (!calm || finds(g));
+  const fav = p.fav || GAMES[0], first = ok(fav) ? fav : best(p, FINDS.filter(g => !shut.includes(g)));
   const line = p.line.filter(g => g !== first && ok(g)), places = [first, finds(first) ? line[0] : line.find(finds)];
-  if(many > 2) places.push(p.last && ok(p.last) && !places.includes(p.last) ? p.last : line.find(g => !places.includes(g)));
-  const next = places[1], turn = many > 2 ? [0, 1, 2, 0, 2, 1][p.side % 6] : p.side % 2; places.push(...places.splice(0, turn));
+  if(many > 2){ const more = p.last && ok(p.last) && !places.includes(p.last) ? p.last : line.find(g => !places.includes(g)); if(more) places.push(more); }
+  const next = places[1], turn = places.length > 2 ? [0, 1, 2, 0, 2, 1][p.side % 6] : p.side % 2; places.push(...places.splice(0, turn));
   return { places, next, back: p.last && finds(p.last) && !places.includes(p.last) ? p.last : "" };
 }
 
 /* He has played a round of it, to the end. */
-export function finished(p, game, many = 2){
+export function finished(p, game, many = 2, shut = []){
   if(!GAMES.includes(game)) return;
-  const next = offer(p, many).next, last = g => { p.line = [...p.line.filter(x => x !== g), g]; };
+  const next = offer(p, many, shut).next, last = g => { p.line = [...p.line.filter(x => x !== g), g]; };
   if(many < GAMES.length){
     if(game === next) p.shy = 0;
     else if(++p.shy >= SHY){ last(next); p.shy = 0; }

@@ -3,7 +3,7 @@
  * On a child's first day of learning Alef-Beis the letters are covered in honey, so that
  * they will always be sweet to him, and sweets come down on him from above. This is that.
  *
- * A letter is asleep in the grass. A honey spoon goes ahead of his finger, and wherever he
+ * A letter is asleep on the rug of the cheder. A honey spoon goes ahead of his finger, and wherever he
  * goes over the letter, honey runs into it. When it is full the letter wakes up, she says who
  * it is, and it rains sweets, which he catches in a bowl.
  *
@@ -23,7 +23,7 @@ import { apiary } from "./glade.js";
 
 const FULL_AT = .86,          /* the last few drops run in by themselves */
       REACH = 17,             /* how far beside the letter still counts, in letter units */
-      ROUND = 3,              /* letters before the last big shower */
+      ROUND = 3,              /* letters before the last big shower. On his very first day it is the letters he begins with, one after the other */
       HUES = [205, 328, 145, 268, 4];      /* never gold: the honey has to show */
 export const SWEETS = ["#ef4f6b", "#3d9fe0", "#49b85c", "#a45fe0", "#ff8a2a", "#ffc928"];
 
@@ -37,8 +37,8 @@ export function makeHoney(app){
 
   let life = 0, ch = null, last = null, full = false, box = null, seen = "", hue = 0, turns = 0, round = 0;
   let cv = null, g = null, mask = null, pts = [], left = 0, drops = 0, dirty = 0;
-  let voice = null, idle = 0, raf = 0, prev = 0, notes = 0, gloopAt = 0;
-  let sweets = [], got = 0, floor = 0, raining = false, asked = false;      /* asked: to say one himself, once a round */
+  let hello = false, many = ROUND, voice = null, idle = 0, raf = 0, prev = 0, notes = 0, gloopAt = 0;
+  let sweets = [], got = 0, floor = 0, raining = false, asked = false, corner = { w: 76, h: 70 };      /* asked: to say one himself, once a round */
   const fingers = new Map(), fly = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, lean: 0, w: 60 };
 
   /* ---------- the next letter ---------- */
@@ -46,7 +46,7 @@ export function makeHoney(app){
     const me = life, W = world.clientWidth, H = world.clientHeight, s = app.state;
     full = false; raining = false; fingers.clear(); notes = 0; seen = W + "x" + H;
     spot.getAnimations().forEach(a => a.cancel());
-    ch = same || L.pick(s.hist, s.set, s.round, last) || s.set[0]; last = ch.length > 1 ? ch[0] : ch;
+    ch = same || hello && s.set.find(c => !L.card(s.hist, c).seen) || L.pick(s.hist, s.set, s.round, last) || s.set[0]; last = ch.length > 1 ? ch[0] : ch;
     /* once there is another nekudah, every other letter he knows has one under it, and gets honey on that as well */
     if(!same && (s.neks || []).length && s.sounds !== false && !L.tired(s) && turns % 2 && L.ready(s).includes(ch)){ const id = L.turnOf(s, turns >> 1); if(takes(ch, id)) ch = withNek(ch, id); }
     hue = HUES[turns++ % HUES.length];
@@ -142,21 +142,21 @@ export function makeHoney(app){
     const show = () => { if(me === life && ch.length < 2 && !spot.querySelector(".pic")) spot.insertAdjacentHTML("beforeend", picture(wordFor(ch))); };
     await V.done();
     if(me !== life) return;
-    /* its word this time, or how it reads with its kometz. The honey stays on it, so the one with
+    /* its word this time, or how it reads with its kometz. The first time ever it is only who it is, and its word. The honey stays on it, so the one with
        the kometz is another just like it, up where the picture goes */
-    const reads = L.hears(s, ch), twin = () => { const e = document.createElement("i"); e.className = "twin"; e.innerHTML = friend(ch + KOMETZ, hue); spot.appendChild(e); return e.firstChild; };
+    const reads = !hello && L.hears(s, ch), twin = () => { const e = document.createElement("i"); e.className = "twin"; e.innerHTML = friend(ch + KOMETZ, hue); spot.appendChild(e); return e.firstChild; };
     await tell(f, ch, { word: s.sayWord && !reads, kometz: reads, yours: (reads || ch.length > 1) && s.sayIt && !asked && (asked = true), reduced: app.reduced, here: () => me === life, onWord: show, onRead: twin });
     if(me !== life) return; if(!s.sayWord && !reads) show();
     /* and only now the sweets. They used to come down while she was still telling him who it is,
        and an extra that pulls his eyes away just then takes from the learning (Hirsh-Pasek and
        others, 2015). This way they are what comes of it. */
-    shower(round === ROUND - 1 ? 26 : 14); V.say(V.has(["react-wow", "react-lookatthat", "react-ooh"][round % 3]));
+    shower(round === many - 1 ? 26 : 14); V.say(V.has(["react-wow", "react-lookatthat", "react-ooh"][round % 3]));
     /* his to catch. When they are all in the bowl, or he has had enough of it, on we go */
     for(const t = performance.now(); me === life && performance.now() - t < 8000 && sweets.some(x => !x.got) && (performance.now() - t < 4200 || performance.now() - (app.caughtAt || 0) < 3500);) await V.wait(120);
     if(me !== life) return;
     for(const x of sweets) if(!x.got) take(x, true);
     await V.wait(520); if(me !== life) return;
-    if(++round >= ROUND){ await finale(me); if(me === life) app.roundOver("honey"); return; }
+    if(++round >= many){ await finale(me); if(me === life) app.roundOver("honey"); return; }
     if(!app.reduced){ S.drop(); await spot.animate([{ transform: "none" }, { transform: "scale(1.1,.86)", offset: .25 }, { transform: `translateY(${-world.clientHeight}px) scale(.9,1.12)` }], { duration: 560, easing: "ease-in", fill: "forwards" }).finished.catch(() => {}); if(me !== life) return; }
     next();
   }
@@ -168,13 +168,13 @@ export function makeHoney(app){
   /* ---------- sweets ---------- */
   function shower(n){
     raining = true; S.patter(); const W = world.clientWidth, r = Math.max(24, Math.min(W * .062, 38));
-    if(sweets.length > 40) return;
+    if(sweets.length > 40) return; corner = app.corner();
     /* they come to lie in rows, one beside the other, and leave the bowl free */
     const room = W - bowl.offsetWidth - W * .05, row = Math.max(4, Math.min(n, Math.floor(room / (r * 2.15)))), start = sweets.length;
     for(let i = 0; i < n; i++){
       const el = document.createElement("button"), at = (start + i) % row, deep = Math.floor((start + i) / row) % 3, c = Math.floor(Math.random() * SWEETS.length); el.type = "button"; el.className = "sweet"; el.setAttribute("aria-label", "A sweet"); el.innerHTML = sweet(SWEETS[c]); el.dataset.c = c; el.style.width = r * 2.4 + "px"; el.style.height = r * 2 + "px";
       const x = { el, c, r, x: 0, to: Math.max(r, r * .4 + (((at * 3 + deep) % row) + .5 + (deep % 2 ? .28 : 0)) * room / row + (Math.random() - .5) * r * .4), deep, y: -r - Math.random() * world.clientHeight * (app.reduced ? 0 : .9), vx: (Math.random() - .5) * 16, vy: 120 + Math.random() * 160, a: Math.random() * 6, va: (Math.random() - .5) * 7, low: floor - deep * r * 1.35 + (Math.random() - .5) * r * .3, got: false };
-      x.x = Math.max(x.to, 68 + r * 1.6);      /* never down past the way home: he would tap that instead */
+      x.x = Math.max(x.to, corner.w + r * 1.4);      /* never down past the way home: he would tap that instead */
       if(app.reduced){ x.y = x.low; x.x = x.to; } el.sweet = x; el.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); take(x); });
       el.style.transform = `translate(${x.x - x.r * 1.2}px,${x.y - x.r}px)`;      /* or it is in the corner, on the way home, until it first moves */
       world.appendChild(el); sweets.push(x);
@@ -184,7 +184,7 @@ export function makeHoney(app){
     const W = world.clientWidth;
     for(const x of sweets){
       if(x.got){ x.q = Math.min(1, x.q + dt * 2.6); const e = x.q, b = bowl.getBoundingClientRect(), o = world.getBoundingClientRect(), bx = b.left - o.left + b.width / 2, by = b.top - o.top + b.height * .2; x.x = x.x0 + (bx - x.x0) * e; x.y = x.y0 + (by - x.y0) * e - Math.sin(e * Math.PI) * world.clientHeight * .16; if(e >= 1){ x.el.remove(); x.dead = true; } }
-      else { x.vy += 900 * dt; x.x += x.vx * dt; if(x.y > 62 + x.r * 1.6 && x.to != null){ const d = x.to - x.x, m = 520 * dt; x.x += Math.max(-m, Math.min(m, d)); if(Math.abs(d) < 1) x.to = null; } x.y += x.vy * dt; x.a += x.va * dt; if(x.y > x.low){ x.y = x.low; x.vy *= -.42; x.vx *= .6; x.va *= .45; if(Math.abs(x.vy) < 46){ x.vy = 0; x.vx = 0; x.va = 0; } } if(x.x < x.r || x.x > W - x.r) x.vx *= -1; x.x = Math.max(x.r, Math.min(W - x.r, x.x)); }
+      else { x.vy += 900 * dt; x.x += x.vx * dt; if(x.y > corner.h + x.r * 1.4 && x.to != null){ const d = x.to - x.x, m = 520 * dt; x.x += Math.max(-m, Math.min(m, d)); if(Math.abs(d) < 1) x.to = null; } x.y += x.vy * dt; x.a += x.va * dt; if(x.y > x.low){ x.y = x.low; x.vy *= -.42; x.vx *= .6; x.va *= .45; if(Math.abs(x.vy) < 46){ x.vy = 0; x.vx = 0; x.va = 0; } } if(x.x < x.r || x.x > W - x.r) x.vx *= -1; x.x = Math.max(x.r, Math.min(W - x.r, x.x)); }
       x.el.style.transform = `translate(${x.x - x.r * 1.2}px,${x.y - x.r}px) rotate(${x.a}rad)`;
     }
     if(sweets.some(x => x.dead)) sweets = sweets.filter(x => !x.dead);
@@ -228,7 +228,7 @@ export function makeHoney(app){
   const solid = apiary(world, { honey(c){ if(c !== was || sent !== dirty){ was = c; sent = dirty; skin = stageNow().honeyFrom(c); } return skin; }, got: () => got, sweets: () => sweets, spoon: fly });
   let down = () => {};
   return {
-    enter(){ life++; asked = false; round = 0; got = 0; shows = 0; last = null; prev = 0; app.show("honey"); next(); cancelAnimationFrame(raf); raf = requestAnimationFrame(step); down(); down = real(app, "honey", world, solid); },
+    enter(){ life++; hello = L.newborn(app.state); many = hello ? Math.min(ROUND, app.state.set.length) : ROUND; asked = false; round = 0; got = 0; shows = 0; last = null; prev = 0; app.show("honey"); next(); cancelAnimationFrame(raf); raf = requestAnimationFrame(step); down(); down = real(app, "honey", world, solid); },
     freeze(){ V.hush(); fingers.clear(); clearTimeout(idle); },
     thaw(){ prev = 0; if(!full) wait(2400); },
     leave(){ down(); life++; cancelAnimationFrame(raf); clearTimeout(idle); fingers.clear(); voice && voice.stop(); V.hush(); clear(); spot.innerHTML = ""; box = null; }

@@ -1,22 +1,14 @@
 /* The street, for real: brick houses with a letter in every window, and the Mitzvah Tank on the road.
  *
- * Like the train (rail.js) it reads the page and nothing else: where the houses are, which door is
+ * Like the road of the little ones (rail.js) it reads the page and nothing else: where the houses are, which door is
  * open, which window is lit, where the tank has got to. tank.js is the game, and works without this.
  */
-import { M, chain, shape, rgb, mix, dice, clamp } from "./stage.js";
+import { M, chain, rgb, mix, dice, clamp } from "./stage.js";
 import { kit } from "./land.js";
-import { things as solids, parts, mezuzah, pictured, GOLD, SILVER, METAL, middle } from "./things.js";
+import { brick, HOURS, BRICK, TILE } from "./brick.js";
+import { things as solids, parts, pictured, GOLD, METAL, middle } from "./things.js";
 
-const WHITE = [.97, .97, .94], STONE = rgb("#ded3bd"), INK = rgb("#30343c"), H2 = Math.PI / 2;
-/* what time it is, or what time of year: every street has its own */
-export const HOURS = {
-  morning: { sky: ["#6fc0ea", "#c4e8f7", "#f3f6ec"], ground: ["#86c46a", "#5fa64d"], tree: ["#4f9f45", "#6fbb52"], road: "#7d838c", walk: "#d9d3c4", sunC: [1.12, 1.02, .84], skyC: [.47, .57, .68], gndC: [.36, .36, .30], orb: "#ffe27a" },
-  gold:    { sky: ["#7fb6dc", "#ffdfae", "#ffe9c9"], ground: ["#cdb258", "#ad923f"], tree: ["#e0662e", "#f0a030"], road: "#82796f", walk: "#e0cfae", sunC: [1.22, .94, .64], skyC: [.48, .50, .56], gndC: [.40, .32, .22], orb: "#ffd27a" },
-  snow:    { sky: ["#93c6e6", "#dcedf7", "#f4f9fc"], ground: ["#eef5fa", "#d6e4ee"], tree: ["#e6f0f6", "#d5e4ee"], road: "#98a3ad", walk: "#eef4f8", sunC: [.90, .86, .78], skyC: [.50, .58, .70], gndC: [.52, .56, .62], orb: "#fff3cf", snow: 1 },
-  evening: { sky: ["#2c3f86", "#7a78c4", "#f0a9a0"], ground: ["#4c8f72", "#356d5b"], tree: ["#33735f", "#418a6c"], road: "#525a73", walk: "#a8a4b4", sunC: [.72, .66, .84], skyC: [.44, .46, .72], gndC: [.28, .26, .34], orb: "#fff3cf", night: 1 }
-};
-/* the houses are all brick and no two next to each other the same */
-const BRICK = ["#b5563d", "#c9824f", "#93463c", "#cfa777", "#a8604c", "#bb7159"].map(rgb), DOOR = ["#2f6fb8", "#2f8f5b", "#8a3b8f", "#c9502f", "#1f7f8c", "#b8862a"].map(rgb), TILE = ["#6f7f96", "#a5483a", "#5b6f5d"].map(rgb);
+const H2 = Math.PI / 2;
 export const TALL = 1.78;                 /* a house, for its width */
 
 export function street(world, tell = {}){
@@ -31,31 +23,12 @@ export function street(world, tell = {}){
     const r = dice(23), W = st.W; far = []; const wide = (W * 1.4 + 900) * 4;
     for(let i = 0; i < 26; i++) far.push({ what: i % 3 ? "tree" : "block", at: i / 26 + r() * .02, z: st.F * (i % 3 ? 2.5 + r() * 1.5 : 4.4 + r() * 1.2), s: r(), n: r(), c: i, r: r(), wide });
   }
-  /* one house. Its width is 1; the front is at 0 and looks at us */
+  /* one house on the page, and whoever looks out of it */
   function house(el, P){
     const r = st.rect(el); if(r.x > st.W + r.w || r.b < 1 || r.x + r.w < -r.w) return; const z = zAt(r.b), k = st.k(z), u = r.w * k, x = st.wx(r.cx, z), n = +el.dataset.n || 0, lit = ease(el, "lit", el.classList.contains("lit"), .5), open = ease(el, "open", el.classList.contains("open"), .45), shut = 1 - ease(el, "shut", !el.classList.contains("closed"), .5);
     const o = since.get(el), hop = el._hop && !st.calm ? clamp((performance.now() - el._hop) / 460, 0, 1) : 1, up = hop < 1 ? Math.sin(hop * 3.14) * .05 : 0, on = build(chain(M.at(x, G - up * u, z), M.at(0, 0, 0, u, u * (1 + (hop < 1 ? Math.sin(hop * 12.5) * .025 * (1 - hop) : 0)), u)));
-    const C = BRICK[n % BRICK.length], D = DOOR[(n * 5 + 1) % DOOR.length], R = TILE[n % TILE.length], glow = lit * .85, GL = mix(rgb(P.night ? "#33466f" : "#5d86a6"), rgb("#ffd66b"), lit), S = { gloss: .08 };
-    on("sharp", M.at(0, -.73, .34, .985, 1.46, .68), C, { kind: 20, a: 11, b: 25, gloss: .03 }); on("soft", M.at(0, -.025, .30, 1.0, .07, .66), STONE, S); on("sharp", M.at(0, -.648, -.012, .99, .030, .05), STONE, S);
-    /* the top of it */
-    const kind = n % 3; on("soft", M.at(0, -1.475, .28, 1.02, .085, .78), STONE, S);
-    if(kind === 0){ on("gable", M.at(0, -1.51, .34, .96, .25, .66), C, { kind: 20, a: 11, b: 5, gloss: .03 }); for(const e of [-1, 1]) on("sharp", chain(M.at(e * .248, -1.645, .32), M.rz(e * .482), M.at(0, 0, 0, .60, .035, .74)), P.snow ? WHITE : R, { kind: P.snow ? 0 : 7, b: 7, gloss: .1 }); }
-    else if(kind === 1){ on("sharp", M.at(0, -1.545, .30, .90, .09, .60), C, { kind: 20, a: 11, b: 2, gloss: .03 }); on("soft", M.at(0, -1.60, .30, .94, .035, .64), P.snow ? WHITE : STONE, S); for(const e of [-.30, .26]) on("sharp", M.at(e, -1.68, .42, .13, .16, .13), mix(C, [0, 0, 0], .15), { gloss: .03 }); }
-    else for(const [w, h] of [[.80, .09], [.54, .17], [.28, .25]]){ on("sharp", M.at(0, -1.51 - h / 2, .10, w, h, .30), C, { kind: 20, a: w * 11, b: 4, gloss: .03 }); on("soft", M.at(0, -1.515 - h, .10, w + .03, .030, .33), P.snow ? WHITE : STONE, S); }
-    /* the window somebody lives in, and the ledge in front of it */
-    on("soft", M.at(0, -1.065, -.018, .76, .76, .06), WHITE, S); on("sharp", M.at(0, -1.065, -.044, .67, .67, .02), GL, { gloss: .7 * (1 - lit), glow }); if(lit < .5) for(const [w, h] of [[.022, .67], [.67, .022]]) on("sharp", M.at(0, -1.065, -.052, w, h, .012), WHITE, S); on("soft", M.at(0, -.690, -.115, .84, .05, .24), WHITE, S);
-    for(const e of [-1, 1]) for(let i = 0; i < 2; i++) on("ball", M.at(e * (.375 - i * .060), -.735 - (i % 2) * .012, -.170, .034), [rgb("#ff8fb8"), rgb("#ffe07a"), rgb("#ffffff")][(n + i) % 3], { gloss: .1, cast: false });
-    if(shut > .01) for(const e of [-1, 1]){ const T = chain(M.at(e * .345, -1.065, -.075), M.ry(e * (1 - shut) * -1.95), M.at(e * -.170, 0, 0)); on("sharp", chain(T, M.at(0, 0, 0, .336, .66, .028)), D, { gloss: .2 }); for(let i = 0; i < 6; i++) on("soft", chain(T, M.at(0, -.265 + i * .106, -.018, .27, .062, .020)), mix(D, [1, 1, 1], .18), { gloss: .25 }); }
-    /* the door, on its hinges, and the light behind it */
-    on("soft", M.at(.215, -.335, -.012, .35, .58, .06), WHITE, S); on("sharp", M.at(.215, -.325, -.036, .275, .52, .02), mix(rgb("#3a2f2a"), rgb("#ffd66b"), Math.max(open, lit * .2)), { glow: open * .8 });
-    const T = chain(M.at(.078, -.325, -.050), M.ry(open * 1.75)); on("sharp", chain(T, M.at(.1375, 0, 0, .275, .52, .026)), D, { gloss: .35 }); for(const y of [-.12, .11]) on("soft", chain(T, M.at(.1375, y, -.016, .185, .17, .016)), mix(D, [1, 1, 1], .16), { gloss: .35 }); on("ball", chain(T, M.at(.235, .02, -.030, .017)), GOLD, METAL);
-    if(!(el.dataset.gift === "mezuzah" && lit < .5)) mezuzah(on, .365, -.430, -.055, .80);
-    /* the bell */
-    const ding = el._bell && !st.calm ? clamp((performance.now() - el._bell) / 700, 0, 1) : 1; on("disc", chain(M.at(-.010, -.335, -.012), M.rx(H2), M.at(0, 0, 0, .046, .035, .046)), GOLD, METAL); on("ball", M.at(-.010, -.335, -.050 + (ding < .3 ? .012 : 0), .024), rgb("#e8503f"), { gloss: .8, glow: ding < 1 ? .5 : 0 });
-    /* the small window, and what he brought them standing in it */
-    on("soft", M.at(-.265, -.375, -.012, .37, .41, .06), WHITE, S); on("sharp", M.at(-.265, -.375, -.036, .30, .34, .02), GL, { gloss: .7 * (1 - lit), glow }); on("soft", M.at(-.265, -.170, -.085, .40, .035, .17), WHITE, S);
+    const ding = el._bell && !st.calm ? clamp((performance.now() - el._bell) / 700, 0, 1) : 1; brick(on, { n, P, lit, open, shut, ding, bare: el.dataset.gift === "mezuzah" && lit < .5 });
     if(el.dataset.gift && lit > .3){ const [over, size] = middle(el.dataset.gift), s = .29 * u * lit; thing(el.dataset.gift, chain(M.at(x, G - up * u, z), M.at(-.265 * u + over * s, -.187 * u, -.110 * u, s * size)), { cast: false }); }
-    for(let i = 0; i < 3; i++) on("soft", M.at(.215, -.012 - i * .024, -.24 + i * .06, .44 - i * .02, .028, .16), STONE, S); on("bush", M.at(-.27, -.055, -.115, .17, .085, .085), rgb(P.snow ? "#e6f0f6" : "#4f9a48"), { kind: 5 });
     st.touch(x, G - 2, z - .16 * u, u * .52, .30);
     /* lit: light on the stones in front, and all round the window */
     if(lit > .02){ st.puff(x, G - 1.06 * u, z - .06 * u, u * .78, [1, .86, .42], .42 * lit, 3); st.puff(x - .26 * u, G - .37 * u, z - .06 * u, u * .40, [1, .86, .42], .34 * lit, 3); }

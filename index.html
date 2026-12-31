@@ -12,7 +12,7 @@
 <meta property="og:description" content="The Alef-Beis with all its nekudos: a game for ages 3 to 4, another for ages 5 to 6, and short lessons for anyone older.">
 <meta property="og:url" content="https://melipil5780-afk.github.io/alef-beis-game/">
 <meta property="og:image" content="https://melipil5780-afk.github.io/alef-beis-game/icons/icon-512.png">
-<meta name="claude:search" content="Alef Beis teaches the Hebrew letters and nekudos, said throughout by one familiar grown-up rather than a synthetic voice, in the Ashkenazi pronunciation. Ages 3 to 4 have four little games: popping bubbles, filling letters with honey, sending a letter up among the stars by giving it its nekudah, and a train read from right to left. Ages 5 to 6 have a Mitzvah Tank that goes from house to house, and every house is a letter with a nekudah. Anyone older has short lessons in words. There is no timer and no way to lose.">
+<meta name="claude:search" content="Alef Beis teaches the Hebrew letters and nekudos, said throughout by one familiar grown-up rather than a synthetic voice, in the Ashkenazi pronunciation. Ages 3 to 4 have four little games: popping bubbles, filling letters with honey as on the first day of cheder, sending letters up out of an open siddur by giving them their nekudah, and a Mitzvah Tank whose seats are read from right to left, on its way to do a mitzvah in somebody's home, taking turns with a Mitzvah Train on its way to the Beis Hamikdash. Ages 5 to 6 have a Mitzvah Tank that goes from house to house, and every house is a letter with a nekudah. Anyone older has short lessons in words. There is no timer and no way to lose.">
 <link rel="stylesheet" href="src/style.css">
 
 <!-- Add to Home Screen: it opens like an app, with no address bar for a
@@ -41,7 +41,7 @@
       </button>
       <button class="tile" data-game="train" type="button">
         <span class="shot"><img src="art/card-train.webp" alt="" loading="lazy" draggable="false"></span>
-        <b>Train</b>
+        <b>Mitzvah Tank</b>
       </button>
       <button class="tile" data-game="honey" type="button">
         <span class="shot"><img src="art/card-honey.webp" alt="" loading="lazy" draggable="false"></span>
@@ -49,7 +49,7 @@
       </button>
       <button class="tile" data-game="blast" type="button">
         <span class="shot"><img src="art/card-blast.webp" alt="" loading="lazy" draggable="false"></span>
-        <b>Blast off</b>
+        <b>Siddur</b>
       </button>
     </div>
     <!-- the friend who walks with him, and everybody asleep at the end of the day -->
@@ -112,14 +112,14 @@
     <div id="jar"></div>
   </section>
 
-  <!-- ============ the letter train ============ -->
+  <!-- ============ the Mitzvah Tank of the little ones, and the Mitzvah Train ============ -->
   <section class="screen" data-screen="train" hidden>
     <div class="topbar">
       <button class="icon" data-home type="button" aria-label="Back">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5.5 10v9h13v-9"/></svg>
       </button>
     </div>
-    <div id="train" class="world" data-place="meadow"><i class="stars"></i><i class="sunny"></i><i class="cloud c1"></i><i class="cloud c2"></i><i class="hills"></i><i class="trees"></i><i class="grass"></i><i class="rails"></i><i class="flakes"></i></div>
+    <div id="train" class="world" data-place="meadow"><i class="stars"></i><i class="sunny"></i><i class="cloud c1"></i><i class="cloud c2"></i><i class="hills"></i><i class="goal"></i><i class="trees"></i><i class="grass"></i><i class="rails"></i><i class="stop"></i><i class="flakes"></i></div>
   </section>
 
   <!-- ============ honey letters ============ -->
@@ -132,7 +132,7 @@
     <div id="honey" class="world"></div>
   </section>
 
-  <!-- ============ blast off ============ -->
+  <!-- ============ the letters that go up from a siddur ============ -->
   <section class="screen" data-screen="blast" hidden>
     <div class="topbar">
       <button class="icon" data-home type="button" aria-label="Back">
@@ -152,7 +152,7 @@
 <div id="start">
   <h1 aria-label="Alef Beis"><span>Alef</span> <span>Beis</span></h1>
   <button id="go" type="button"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8.500 6.200v11.600l9.600-5.800z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg></i><b>Let's play!</b></button>
-  <div class="hello" aria-hidden="true"><b>א</b><b>בּ</b><b>ג</b></div>
+  <div class="hello" aria-hidden="true"></div>
 </div>
 
 <div id="panel" hidden>
@@ -203,7 +203,7 @@
     <p class="sub" id="nekNow" style="margin:6px 0 0"></p>
 
     <div class="row">
-      <div class="txt"><b>New letters come by themselves</b><span>In a little parcel to open. It starts with alef, beis, gimmel and daled, then never more than one a day.</span></div>
+      <div class="txt"><b>New letters come by themselves</b><span>In a little parcel to open. It starts with alef and beis. Then come gimmel, daled and all the others, never more than one a day.</span></div>
       <button class="sw" id="swAuto" type="button" role="switch" aria-pressed="true" aria-label="New letters come by themselves"></button>
     </div>
 
@@ -213,7 +213,7 @@
     </div>
 
     <div class="row">
-      <div class="txt"><b>With a kometz too</b><span>Your child hears &ldquo;Kometz Beis, bo&rdquo; from the first day. Once a letter is found by its name, you ask for it that way too. Off means you only ask by name.</span></div>
+      <div class="txt"><b>With a kometz too</b><span>A new letter comes by itself. Once your child finds it by its name, they hear &ldquo;Kometz Beis, bo&rdquo; too, and a little later you ask for it that way. Off means only names.</span></div>
       <button class="sw" id="swSounds" type="button" role="switch" aria-pressed="true" aria-label="With a kometz too"></button>
     </div>
 
@@ -252,7 +252,7 @@
     <button class="mini" id="pathAgain" type="button" hidden>Wake them up</button>
     <p class="ask1">Or open any game now</p>
     <div class="opens" id="opens">
-      <button type="button" data-open="pop">Bubbles</button><button type="button" data-open="honey">Honey</button><button type="button" data-open="blast">Blast off</button><button type="button" data-open="train">Train</button>
+      <button type="button" data-open="pop">Bubbles</button><button type="button" data-open="honey">Honey</button><button type="button" data-open="blast">Siddur</button><button type="button" data-open="train">Mitzvah Tank or Train</button>
     </div>
     <p class="ask1">Shabbos and Yom Tov beside the path</p>
     <p class="sub" style="margin:0 0 8px"><span id="yomNow"></span> It follows the Jewish calendar by itself: candles and challah on a Friday, the menorah before Chanukah and one more light every day. Tap one to have a look at it now.</p>
@@ -278,7 +278,7 @@
 
     <div data-for="small big">
     <div class="row">
-      <div class="txt"><b>Music on the way in</b><span>A quiet tune on the opening page and in the meadow. Never in a game, so the letters are easy to hear.</span></div>
+      <div class="txt"><b>Music on the way in</b><span>A quiet tune on the opening page and on the path. Never in a game, so the letters are easy to hear.</span></div>
       <button class="sw" id="swMusic" type="button" role="switch" aria-pressed="true" aria-label="Music on the way in"></button>
     </div>
 

@@ -1,4 +1,5 @@
-/* Everything about one letter: its name, then with its kometz, then its word and what that means.
+/* Everything about one letter: its name, then with its kometz (not the first time: see hears() in learn.js), then its word and what
+ * that means.
  *
  * She names it plain. For "Kometz Beis, bo" the nekudah appears under it, and goes again, so
  * the last thing seen is the letter itself. The other nekudos are read the same way. */
@@ -64,6 +65,7 @@ export async function tell(svg, ch, { word = true, kometz = true, english = true
   const k = kometz && V.kometzClip(ch), w = word ? V.wordLines(ch, english) : [];
   let whole = await V.say(V.letterClip(ch));
   if(!await quiet()) return false;
+  if(!k && yours && whole){ await V.wait(150); await yourTurn(svg, { here, reduced }); if(!await quiet()) return false; }
   if(k){
     const who = onRead ? onRead() : svg;
     if(!onRead) point(who, ch, true);

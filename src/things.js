@@ -11,6 +11,7 @@
  * is not kosher, and nobody in a mask.
  */
 import { M, chain, shape, rgb, mix, dice } from "./stage.js";
+import { mikdash, SHAPES } from "./mikdash.js";
 
 const H2 = Math.PI / 2, WHITE = [.97, .97, .95], INK = rgb("#3b352e"), GOLD = rgb("#f0bf3e"), SILVER = [.93, .94, .96], METAL = { kind: 15, gloss: .9 }, WOOD = rgb("#a9713b"), DARK = rgb("#6f4a26"), LEAF = rgb("#5f9f3a"), HONEY = rgb("#f5a013"), RED = rgb("#d6303f");
 const blob = (k, a, b, c) => p => p.map(v => v * (1 + k * Math.sin(p[0] * a + 1) * Math.cos(p[1] * b + p[2] * c)));
@@ -26,24 +27,32 @@ const skinOf = (rings, turn = false) => { const o = []; for(let i = 0; i < rings
 /* a leaf with a fold down the middle, bending outwards: it grows up from 0, and looks at us */
 const bladeOf = (fat, bend, fold = .40, n = 9) => { const at = (i, e) => { const u = i / n, w = .5 * Math.pow(Math.sin(Math.PI * Math.pow(Math.min(.999, u), fat)), .85); return [e * w, -u, -bend * u * u - (e ? w * fold : 0)]; }, o = [];
   for(let i = 0; i < n; i++) for(const e of [-1, 1]){ const a = at(i, 0), b = at(i, e), c = at(i + 1, e), d = at(i + 1, 0); o.push(e > 0 ? [a, c, b] : [a, b, c], e > 0 ? [a, d, c] : [a, c, d]); } return shape.raw(o); };
-/* a mezuzah in its case, leaning in towards the house */
+/* a mezuzah in its case, leaning in towards the house. Wherever there is a door, the lowest point of it is two thirds of the way up the
+   doorway: that is where the top third begins, and it belongs right there. From its middle down it is .106 long (times k) */
 const mezuzah = (on, x, y, z, k) => { const T = chain(M.at(x, y, z), M.rz(-.26)); on("soft", chain(T, M.at(0, 0, 0, .046 * k, .185 * k, .034 * k)), SILVER, METAL); for(const e of [-1, 1]) on("ball", chain(T, M.at(0, e * .094 * k, 0, .021 * k, .016 * k, .016 * k)), GOLD, METAL); on("sharp", chain(T, M.at(0, -.030 * k, -.019 * k, .022 * k, .050 * k, .006)), rgb("#2f5fa8"), { gloss: .5 }); };
 /* a silver candlestick with its candle */
-const shabbos = (on, o, x, z, k, i) => { on("stem", M.at(x, -.025, z, k), SILVER, METAL); on("rod", M.at(x, -.025 - .45 * k, z, .068 * k, .26 * k, .068 * k), WHITE, { gloss: .35 }); on("rod", M.at(x, -.025 - .705 * k, z, .008, .03, .008), INK); flame(on, o, x, -.025 - .720 * k, z, .165 * (.55 + .45 * k), i); };
+const shabbos = (on, o, x, z, k, i) => { on("stem", M.at(x, -.025, z, k), SILVER, METAL); on("rod", M.at(x, -.025 - .45 * k, z, .068 * k, .26 * k, .068 * k), WHITE, { gloss: .35 }); on("rod", M.at(x, -.025 - .705 * k, z, .008, .03, .008), INK); if(!o.out) flame(on, o, x, -.025 - .720 * k, z, .165 * (.55 + .45 * k), i); };
 const flameLine = [[0, 0], [.34, -.08], [.50, -.30], [.46, -.52], [.30, -.78], [.12, -1.02], [0, -1.16]];
 
+/* how high the middle of the siddur is on its shtender, for one a siddur and a bit wide */
+export const STAND = .70;
+/* a round table with a cloth over it down to the ground: 1 across from the middle and 1 high, in folds that get deeper on the way down */
+const drape = (v, more = 1) => Array.from({ length: 110 }, (_, i) => { const a = i / 110 * 6.28318, k = (1 + .13 * v) * (1 + .075 * Math.pow(v, 1.3) * Math.cos(a * 11)) * more; return [Math.cos(a) * k, v - 1, Math.sin(a) * k]; });
+const around = (k, y) => Array.from({ length: 110 }, (_, i) => { const a = i / 110 * 6.28318; return [Math.cos(a) * k, y, Math.sin(a) * k]; });
+/* one plait of a challah: fat in the middle, narrower at both ends, and bent over the loaf */
+const swell = ([x, y, z]) => [x * (1 - .20 * z * z), y * (1 - .12 * z * z) + .55 * z * z, z];
 const MADE = {
+  ...SHAPES,
   ball: () => shape.ball(12), dot: () => shape.ball(5), box: () => shape.box(1, 1, 1, .05, 1, false), soft: () => shape.box(1, 1, 1, .18), sharp: () => shape.box(1, 1, 1, .02, 1, false),
   rod: () => shape.spin([[0, 0], [.5, 0], [.5, -1], [0, -1]], 16, .6), flame: () => shape.spin(flameLine, 14, .1), disc: () => shape.spin([[0, 0], [.96, 0], [1, -.3], [1, -.7], [.96, -1], [0, -1]], 40, .5),
   glass: () => shape.spin([[0, 0], [.52, 0], [.72, -.12], [.90, -.45], [.96, -1], [.88, -1], [0, -.92]], 20, .5), ring: () => shape.tube(Array.from({ length: 48 }, (_, i) => { const a = i / 48 * 6.28318; return [Math.cos(a), 0, Math.sin(a)]; }), .030, 8, true), band: () => shape.spin([[.96, 0], [1, 0], [1.012, -1], [.96, -1]], 48, .5), vine: () => shape.tube(Array.from({ length: 15 }, (_, i) => { const u = i / 14 - .5; return [u * .185, .012 * Math.cos(u * 6.28318), .040 * u * u * 1.6]; }), .0046, 6),
   hoop: () => shape.tube(Array.from({ length: 36 }, (_, i) => { const a = i / 36 * 6.28318; return [Math.cos(a), 0, Math.sin(a)]; }), .10, 8, true),
-  bush: () => shape.ball(8, blob(.10, 5, 4, 5)), plate: () => shape.spin([[0, 0], [.55, 0], [.62, -.02], [1, -.10], [1, -.13], [.64, -.06], [0, -.05]], 44, .5),
+  bush: () => shape.ball(8, blob(.10, 5, 4, 5)), lobe: () => shape.ball(16, swell),
+  cloth: () => skinOf([around(.0005, -1.012), around(.96, -1.012), around(.992, -1.006), ...Array.from({ length: 13 }, (_, i) => drape(i / 12))]), trim: () => skinOf([drape(.84, 1.004), drape(.85, 1.022), drape(.89, 1.022), drape(.90, 1.004)]), plate: () => shape.spin([[0, 0], [.55, 0], [.62, -.02], [1, -.10], [1, -.13], [.64, -.06], [0, -.05]], 44, .5),
   esrog: () => shape.ball(30, p => { const y = p[1], waist = 1 - .11 * Math.exp(-(((y + .20) / .24) ** 2)), top = y < 0 ? 1 - .24 * y * y : 1 - .06 * y * y, wave = (x, y1, z, at) => Math.sin(p[0] * x + y * y1 + p[2] * z + at), bump = 1 + .013 * wave(17, 6, -9, 0) + .011 * wave(-8, 15, 13, 1) + .010 * wave(6, -20, 15, 2) + .007 * wave(24, 11, 19, 3); return [p[0] * waist * top * bump, y * 1.30, p[2] * waist * top * bump]; }),
   spine: () => shape.ball(10, p => { const t = (1 - p[1]) / 2, w = t < .72 ? 1 : 1 - (t - .72) / .28 * .92; return [p[0] * .050 * w, p[1] * .475 - .475, p[2] * .034 * w]; }),
   horn: () => skinOf(HORN.map(h => ringOf(h))), inside: () => skinOf([ringOf(HORN[60], .99), ringOf(HORN[60], .88, .004), ...[56, 50, 44].map(i => ringOf(HORN[i], .80))], true), lips: () => skinOf([ringOf(HORN[0], 1), ringOf(HORN[0], .5, .004), ringOf(HORN[3], .4)], true),
   blade: () => bladeOf(.72, .20), reed: () => bladeOf(.55, .06, .55, 12),
-  /* challah: three strands over and under each other, as it is really made */
-  ...Object.fromEntries([0, 1, 2].map(i => ["strand" + i, () => shape.tube(Array.from({ length: 74 }, (_, j) => { const t = j / 73, f = t * 6.28318 * 2.5 + i * 2.0944, e = Math.pow(Math.sin(Math.max(.02, Math.min(.98, t)) * Math.PI), .55); return [(t - .5) * .84, Math.sin(f * 2) * .040 * e, Math.sin(f) * .092 * e]; }), t => .020 + .078 * Math.pow(Math.sin(Math.max(0, Math.min(1, t)) * Math.PI), .6), 14)])),
   /* a becher, with no stem: it stands on the palm of the hand, and the fingers come up round it */
   cup: () => shape.spin([[0, 0], [.168, 0], [.186, -.010], [.186, -.030], [.160, -.044], [.158, -.056], [.205, -.078], [.238, -.120], [.254, -.190], [.258, -.300], [.262, -.420], [.274, -.530], [.294, -.620], [.312, -.672], [.318, -.690], [.308, -.700], [.296, -.690]], 60, .45),
   gilt: () => shape.spin([[.296, -.690], [.276, -.640], [0, -.640]], 48, .5), grape: () => shape.join([[-1, 0], [0, 0], [1, 0], [-.5, .85], [.5, .85], [0, 1.7]].map(([x, y]) => [shape.ball(6), M.at(x, y, 0, .60)])),
@@ -73,7 +82,7 @@ const MADE = {
     for(let j = 0; j < N; j++){ for(let i = 0; i < R; i++){ const A = at(i, j), B = at(i + 1, j), C = at(i + 1, j + 1), D = at(i, j + 1); if(i) o.push([A, C, B], [A, D, C]); else o.push([A, C, B]); } const E = at(R, j), F = at(R, j + 1), G = at(R, j + 1, 1), K = at(R, j, 1); o.push([E, G, K], [E, F, G], [[0, 0, .03], K, G]); } return shape.raw(o); },
   tri: () => { const o = [], R = .80, r = .20; for(let i = 0; i < 3; i++){ const c = i * 2.0944 - H2, x = Math.cos(c) * R, y = Math.sin(c) * R; for(let j = 0; j <= 6; j++){ const a = c - 1.0472 + j / 6 * 2.0944; o.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); } } return shape.slab(o, .42, .18); },
   apple: () => shape.ball(14, p => { const r = Math.hypot(p[0], p[2]), dip = p[1] < 0 ? .30 * Math.exp(-((r / .36) ** 2)) : .16 * Math.exp(-((r / .30) ** 2)); return [p[0] * (1 - p[1] * .10), p[1] * (.94 - dip), p[2] * (1 - p[1] * .10)]; }),
-  top: () => shape.box(1, 1, 1, .10), point: () => shape.spin([[0, 0], [.10, -.10], [.52, -.80], [.70, -1], [0, -1]], 4, .3),
+  top: () => shape.box(1, 1, 1, .10), hip: () => shape.box(1, 1, 1, .02, .52, false), point: () => shape.spin([[0, 0], [.10, -.10], [.52, -.80], [.70, -1], [0, -1]], 4, .3),
   handle: () => shape.tube(Array.from({ length: 26 }, (_, i) => { const a = Math.PI * i / 25; return [Math.cos(a) * .455, -Math.sin(a) * .50, 0]; }), .034, 12),
   spike: () => shape.spin([[0, 0], [.5, 0], [0, -1]], 10, .5),
   head: () => { const l = [[0, 0]], n = 6; for(let i = 0; i < n; i++){ const w = .30 + .70 * Math.sin((i + .9) / (n + .6) * Math.PI); l.push([w * .62, -(i + .02) / n], [w, -(i + .20) / n], [w, -(i + .62) / n], [w * .62, -(i + .82) / n]); } l.push([0, -1]); return shape.spin(l, 26, .5); }
@@ -156,12 +165,9 @@ const ON = {
   },
   /* one for its letter, and two for Shabbos: lechem mishneh */
   challah(on, o){
-    if(!o.bare){ on("soft", M.at(0, -.035, 0, 1.0, .07, o.two ? .74 : .52), WOOD, { kind: 3, a: 1, b: 1.4, gloss: .12 }); } const y = o.bare ? 0 : -.06;
-    for(const [x, z, k, seed] of o.two ? [[.045, .15, .86, 9], [-.045, -.15, .86, 4]] : [[0, 0, 1, 4]]){
-      const r = dice(seed), T = M.at(x, y - .135 * k, z, 1.06 * k, 1.35 * k, 1.35 * k); on("ball", chain(T, M.at(0, .02, 0, .36, .070, .125)), rgb("#a85f20"), { gloss: .3 });
-      ["#b8702a", "#cc8436", "#c07a30"].forEach((c, i) => on("strand" + i, T, rgb(c), { gloss: .65 }));
-      for(let i = 0; i < 90; i++){ const t = .08 + r() * .84, s = i % 3, f = t * 6.28318 * 2.5 + s * 2.0944, e = Math.pow(Math.sin(t * Math.PI), .55), k = .020 + .078 * Math.pow(Math.sin(t * Math.PI), .6), up = Math.sin(f * 2) * .040 * e; if(up > .004) continue; const a = (r() - .62) * 1.3;
-        on("dot", chain(T, M.at((t - .5) * .84, up - Math.cos(a) * k, Math.sin(f) * .092 * e + Math.sin(a) * k), M.ry(r() * 6), M.at(0, 0, 0, .012, .0050, .0062)), rgb("#fff3d0"), { gloss: .3, cast: false }); }
+    if(!o.bare){ on("soft", M.at(0, -.035, 0, o.two ? 1.38 : 1.0, .07, .52), WOOD, { kind: 3, a: 1, b: 1.4, gloss: .12 }); } const y = o.bare ? 0 : -.06;
+    for(const [x, z, k, seed] of o.two ? [[.325, .05, .68, 9], [-.325, -.03, .68, 4]] : [[0, 0, 1, 4]]){
+      loaf(on, M.at(x, y, z, k), seed);
     }
   },
   rimon(on){
@@ -256,11 +262,11 @@ const ON = {
   },
   /* the honey spoon. It stands on the honey end; `at` is where, if not here */
   /* a door, and its mezuzah: on the right as you come in, at the bottom of the top third, leaning inwards */
-  door(on){
+  door(on, o){
     const F = rgb("#f6efe0"), D = rgb("#b06a35"), L = rgb("#c98549"), Q = { kind: 3, a: 0, b: 1.3, gloss: .18 }; on("soft", M.at(0, -.02, -.02, .86, .055, .30), rgb("#b9b2a4"), { gloss: .05 });
     for(const e of [-1, 1]) on("soft", M.at(e * .325, -.50, 0, .115, .96, .13), F, { gloss: .1 }); on("soft", M.at(0, -.945, 0, .80, .11, .15), F, { gloss: .1 }); on("sharp", M.at(0, -.47, .015, .54, .86, .07), D, Q);
     for(const [y, h] of [[-.70, .30], [-.27, .34]]) for(const e of [-1, 1]){ on("soft", M.at(e * .122, y, -.024, .200, h, .030), L, Q); on("soft", M.at(e * .122, y, -.040, .140, h - .07, .022), D, Q); } on("ball", M.at(-.215, -.455, -.075, .034), GOLD, METAL); on("disc", chain(M.at(-.215, -.455, -.030), M.rx(H2), M.at(0, 0, 0, .042, .020, .042)), GOLD, METAL);
-    mezuzah(on, .325, -.645, -.078, 1);
+    if(!o.bare) mezuzah(on, .325, -.719, -.078, 1);
   },
   /* a mezuzah by itself: the case, and the scroll that goes in it */
   mezuzah(on, o){
@@ -280,6 +286,20 @@ const ON = {
     for(const [x, y, w, h] of [[-.02, -.81, .54, .014], [-.02, -.09, .54, .014], [-.283, -.45, .014, .734], [.243, -.45, .014, .734]]) on("sharp", chain(T, M.at(x, y, -.086, w, h, .010)), GOLD, METAL); on("crown", chain(T, M.at(-.02, -.60, -.10, .085, .15, .03)), GOLD, METAL);
     if(o.stamp){ const at = x => [T[0] * x + T[2] * -.10 + T[3], T[8] * x + T[10] * -.10 + T[11]]; [..."סידור"].forEach((c, i) => { const [x, z] = at(.162 - i * .092); o.stamp(c, x, -.475, z - .012, .00140, GOLD); }); }
   },
+  /* An open siddur on a shtender. What is holy never lies on the ground, and nobody stands on it: the letters that go up in the
+     game are in the air over its pages (glade.js). Its lines are only lines: whatever is written has to be real, and here it would
+     be too small to be. o.cover: its colour; o.light: how much light there is on the pages; o.bare: without the siddur */
+  shtender(on, o){
+    const W1 = rgb("#bd8a55"), D = rgb("#94643a"), grain = { kind: 3, a: 1, b: 1.3, gloss: .28 }, stand = { ...grain, a: 0 }, B = chain(M.at(0, -STAND, 0), M.rx(.42)), LINE = rgb("#a08a68"), C = o.cover || rgb("#7a2f35"), L = { cast: false, gloss: 0 };
+    on("soft", M.at(0, -.035, .01, .96, .070, .60), D, grain); for(const e of [-1, 1]){ on("sharp", M.at(e * .425, -.330, -.105, .055, .52, .27), W1, stand); on("sharp", M.at(e * .425, -.390, .140, .055, .64, .24), W1, stand); }
+    on("sharp", M.at(0, -.39, .235, .82, .64, .03), rgb("#6f4a2a"), stand); on("sharp", M.at(0, -.315, .01, .82, .035, .46), W1, grain); on("sharp", M.at(0, -.185, -.215, .82, .235, .03), W1, stand); on("soft", M.at(0, -.185, -.232, .62, .135, .02), D, stand);      /* closed below, and above that a shelf */
+    for(const [x, w, h, c] of [[-.335, .070, .165, "#1f4f8f"], [-.262, .060, .150, "#7a2f35"], [-.196, .066, .172, "#2f6b4c"], [.150, .070, .160, "#5a3a78"], [.224, .062, .172, "#7a2f35"], [.294, .066, .150, "#1f4f8f"], [.358, .050, .165, "#8a5a2b"]]){ on("sharp", M.at(x, -.3325 - h / 2, -.03, w, h, .24), rgb(c), { gloss: .3 }); for(const y of [.22, .78]) on("sharp", M.at(x, -.3325 - h * y, -.152, w * .98, .010, .006), GOLD, L); }
+    on("soft", chain(B, M.at(0, 0, 0, 1.04, .050, .70)), W1, grain); on("soft", chain(B, M.at(0, -.045, -.335, 1.04, .070, .036)), D, grain); if(o.bare) return;
+    const S_ = chain(B, M.at(0, -.026, .012, .90)); on("box", chain(S_, M.at(0, -.015, 0, 1.06, .030, .72)), C, { gloss: .35 }); on("rod", chain(S_, M.at(0, -.028, .36), M.rx(H2), M.at(0, 0, 0, .030, .72, .030)), C, { gloss: .3 });
+    for(const e of [-1, 1]){ const P = chain(S_, M.at(e * .02, -.042, 0), M.rz(e * .10)); on("box", chain(P, M.at(e * .245, -.022, 0, .490, .060, .66)), rgb("#fff8e6"), { gloss: .1, glow: o.light || 0 });
+      for(let i = 0; i < 7; i++) on("sharp", chain(P, M.at(e * (.245 - (i === 6 ? e * .07 : 0)), -.0535, .205 - i * .076, i === 6 ? .24 : .38, .002, .018)), LINE, L); on("sharp", chain(P, M.at(e * .245, -.0535, .275, .17, .002, .026)), GOLD, L); }
+    on("sharp", chain(S_, M.at(.02, -.046, -.375, .030, .006, .10)), rgb("#e0a52a"), { gloss: .3 });
+  },
   /* The Mitzvah Tank. It drives to the left, the way we read, so it is the driver's side that we see and the door is
      towards the houses. o.turn: how far the wheels have gone round; o.sign: the big white board on its side stays empty for something */
   tank(on, o){
@@ -296,41 +316,78 @@ const ON = {
     on("soft", M.at(.62, -.965, .02, .34, .09, .40), rgb("#dfe5ec"), { gloss: .3 }); on("rod", M.at(-.46, -.92, 0, .045, .09, .045), D); on("horned", chain(M.at(-.40, -1.02, 0), M.rz(-H2), M.at(0, 0, 0, .105, .26, .105)), Y, { gloss: .7 });
     if(o.flag){ on("rod", M.at(.93, -.90, -.20, .022, .40, .022), SILVER, METAL); const w = o.calm ? .1 : Math.sin(o.t * 5) * .12; on("sharp", chain(M.at(.93, -1.20, -.20), M.ry(w), M.at(.12, 0, 0, .24, .16, .012)), o.flag, { gloss: .3 }); }
   },
-  /* 770 Eastern Parkway: two wide gables and a narrow one between them, stone round the windows, the bay over the door */
+  /* 770 Eastern Parkway, after photographs of it: two wide gables with a narrow one between them, stone with teeth round the
+     windows, the dark bay on its stone foot over the door, chimneys at both ends, and in front the steps and the low brick wall.
+     It stands on U; Y(v) is v above that */
   "770"(on, o){
-    const R = rgb("#a4523d"), ST = rgb("#e4d8be"), SL = rgb("#7f8fa6"), GL = o.lit ? rgb("#ffdf87") : rgb("#9fb9cc"), D = rgb("#9a5528"), P = { kind: 20, gloss: .04 }, lamp = o.lit ? { glow: .75, gloss: .6 } : { gloss: .9 };
-    on("sharp", M.at(0, -.40, .16, 1.06, .80, .34), SL, { gloss: .1 }); on("sharp", chain(M.at(0, -.80, .14), M.rx(.62), M.at(0, 0, 0, 1.04, .30, .05)), SL, { kind: 7, b: 9, gloss: .15 });
-    for(const e of [-1, 1]){ on("sharp", M.at(e * .345, -.375, 0, .37, .75, .30), R, { ...P, a: 13, b: 30 }); on("gable", M.at(e * .345, -.75, 0, .37, .25, .30), R, { ...P, a: 13, b: 10 });
-      for(const q of [-1, 1]){ on("sharp", chain(M.at(e * .345 + q * .098, -.882, -.152), M.rz(q * .934), M.at(0, 0, 0, .335, .024, .03)), ST, { gloss: .1 }); on("sharp", M.at(e * .345 + q * .182, -.765, -.10, .030, .13, .12), R, { gloss: .05 }); on("point", chain(M.at(e * .345 + q * .182, -.875, -.10), M.rx(Math.PI), M.ry(Math.PI / 4), M.at(0, 0, 0, .030, .05, .030)), ST); }
-      on("sharp", M.at(e * .345, -.875, -.152, .034, .04, .02), ST); for(const [y, w, h, n] of [[-.660, .20, .125, 4], [-.445, .20, .150, 4], [-.200, .235, .205, 3]]){ on("sharp", M.at(e * .345, y, -.153, w + .036, h + .036, .02), ST, { gloss: .08 }); on("sharp", M.at(e * .345, y, -.164, w, h, .012), GL, lamp); for(let i = 1; i < n; i++) on("sharp", M.at(e * .345 - w / 2 + w * i / n, y, -.170, .010, h, .012), ST); on("sharp", M.at(e * .345, y - h * (n < 4 ? .18 : .12), -.170, w, .009, .012), ST); }
-      on("sharp", M.at(e * .345, -.555, -.152, .37, .013, .02), ST); on("sharp", M.at(e * .345, -.335, -.152, .37, .013, .02), ST); }
-    /* the middle, a little further back */
-    on("sharp", M.at(0, -.385, .05, .33, .77, .28), R, { ...P, a: 12, b: 31 }); on("gable", M.at(0, -.77, .05, .27, .19, .28), R, { ...P, a: 10, b: 8 }); for(const q of [-1, 1]) on("sharp", chain(M.at(q * .072, -.870, -.092), M.rz(q * .955), M.at(0, 0, 0, .245, .020, .03)), ST);
-    on("sharp", M.at(0, -.690, -.093, .150, .115, .02), ST); on("sharp", M.at(0, -.690, -.104, .118, .084, .012), GL, lamp); for(const e of [-1, 1]) on("sharp", M.at(e * .020, -.690, -.110, .008, .084, .010), ST);
-    on("soft", M.at(0, -.480, -.115, .165, .155, .10), DARK, { gloss: .2 }); on("sharp", M.at(0, -.480, -.166, .120, .118, .012), GL, lamp); for(const x of [-.020, .020]) on("sharp", M.at(x, -.480, -.172, .008, .118, .010), DARK); on("sharp", M.at(0, -.395, -.115, .185, .020, .12), DARK, { gloss: .2 }); on("sharp", M.at(0, -.565, -.115, .185, .020, .12), DARK, { gloss: .2 });
-    on("arch", M.at(0, -.035, -.105, .200, .345, .05), ST, { gloss: .08 }); on("arch", M.at(0, -.035, -.128, .135, .262, .05), D, { kind: 3, a: 0, b: 2, gloss: .3 }); on("sharp", M.at(0, -.150, -.156, .006, .22, .006), DARK); for(const e of [-1, 1]){ on("dot", M.at(e * .016, -.150, -.160, .008), GOLD, METAL); on("sharp", M.at(e * .125, -.175, -.093, .030, .085, .02), GL, lamp); on("rod", M.at(e * .158, 0, -.115, .016, .72, .016), rgb("#c9cdd3"), { gloss: .5 }); }
-    if(o.stamp) [..."770"].forEach((c, i) => o.stamp(c, -.034 + i * .034, -.337, -.152, .00052, DARK)); mezuzah(on, .083, -.175, -.135, .34);
-    for(let i = 0; i < 3; i++) on("sharp", M.at(0, -.006 - i * .012, -.185 + i * .028, .30 - i * .03, .014, .09), rgb("#cfc8ba"), { gloss: .05 }); for(const [x, k] of [[-.50, .075], [-.27, .055], [.27, .055], [.50, .075]]) on("bush", M.at(x, -.045, -.20, k, k * .9, k * .8), rgb("#4d8a45"), { kind: 5 });
+    const BL = rgb("#262b33"), R = rgb("#a9563c"), ST = rgb("#e4d8bf"), SL = rgb("#6f8491"), GL = o.lit ? rgb("#ffdf87") : rgb("#7fa3b8"), D = rgb("#dd9a35"), B = (a, b) => ({ kind: 20, a: Math.round(a * 1.4), b: Math.round(b * 1.4), gloss: .04 }), S = { gloss: .08 }, lamp = o.lit ? { glow: .75, gloss: .6 } : { gloss: .95, glow: .05 }, U = .062, Y = v => -(U + v), tip = (x, v, z, w, h, d, c) => on("point", chain(M.at(x, Y(v + h), z), M.rx(Math.PI), M.ry(Math.PI / 4), M.at(0, 0, 0, w, h, d)), c, { gloss: .12 });
+    const window_ = (x, v, z, w, h, n, across) => { on("sharp", M.at(x, Y(v), z, w + .030, h + .030, .02), ST, S); for(const e of [-1, 1]) for(let i = 0; i < 3; i++) on("sharp", M.at(x + e * (w / 2 + .021), Y(v + (i - 1) * h * .37), z + .003, .020, h * .17, .02), ST, S); on("sharp", M.at(x, Y(v - h / 2 - .017), z - .006, w + .046, .012, .03), ST, S);
+      on("sharp", M.at(x, Y(v), z - .011, w, h, .012), GL, lamp); for(let i = 1; i < n; i++) on("sharp", M.at(x - w / 2 + w * i / n, Y(v), z - .018, .008, h, .012), ST, S); for(const y of [-.25, 0, .25]) on("sharp", M.at(x, Y(v + h * y), z - .0165, w, .0028, .008), mix(GL, BL, .45), S); if(across) on("sharp", M.at(x, Y(v + h * .20), z - .018, w, .008, .012), ST, S); };
+    const slope = (x, v0, v1, half, z, k) => { const a = Math.atan2(v1 - v0, half), l = Math.hypot(half, v1 - v0); for(const q of [-1, 1]) on("sharp", chain(M.at(x + q * half / 2, Y((v0 + v1) / 2 + .006), z), M.rz(q * a), M.at(0, 0, 0, l * 1.06, k, .034)), ST, S); tip(x, v1 + .012, z, k, .045, k, ST); };
+    /* the long roof behind it all, and the chimneys */
+    on("sharp", M.at(0, Y(.27), .18, .96, .54, .28), R, B(38, 26)); on("sharp", chain(M.at(0, Y(.600), .13), M.rx(.62), M.at(0, 0, 0, .94, .20, .05)), SL, { kind: 7, b: 6, gloss: .15 });
+    for(const e of [-1, 1]){ on("sharp", M.at(e * .462, Y(.655), .06, .062, .20, .075), R, B(3, 9)); on("sharp", M.at(e * .462, Y(.752), .06, .076, .016, .09), ST, S); for(const q of [-.016, .016]) on("rod", M.at(e * .462 + q, Y(.758), .06, .024, .036, .024), rgb("#c97b4d"), S); }
+    for(const e of [-1, 1]){ const x = e * .325; on("sharp", M.at(x, Y(.2885), 0, .35, .577, .30), R, B(15, 29)); on("gable", M.at(x, Y(.577), 0, .35, .17, .30), R, B(15, 8)); slope(x, .577, .747, .175, -.150, .020);
+      for(const q of [-1, 1]) on("sharp", M.at(x + q * .172, Y(.585), -.148, .032, .030, .04), ST, S); on("sharp", chain(M.at(x, Y(.655), -.151), M.rz(Math.PI / 4), M.at(0, 0, 0, .026, .026, .012)), ST, S);
+      window_(x, .505, -.152, .145, .090, 3); window_(x, .322, -.152, .150, .115, 3); window_(x, .115, -.152, .205, .160, 4, true); on("sharp", M.at(x, Y(.438), -.151, .35, .010, .014), ST, S); on("sharp", M.at(x, Y(.224), -.151, .35, .008, .012), ST, S); on("sharp", M.at(x, Y(.010), -.152, .35, .020, .02), ST, S); }
+    /* the middle, a little further back, between two little towers, and the pipes that bring the rain down */
+    on("sharp", M.at(0, Y(.29), .05, .32, .58, .28), R, B(13, 29)); on("gable", M.at(0, Y(.578), .05, .22, .105, .28), R, B(9, 5)); slope(0, .578, .683, .110, -.090, .017); on("sharp", chain(M.at(0, Y(.625), -.092), M.rz(Math.PI / 4), M.at(0, 0, 0, .020, .020, .010)), ST, S);
+    for(const e of [-1, 1]){ on("sharp", M.at(e * .128, Y(.560), -.088, .032, .17, .032), R, B(2, 9)); on("sharp", M.at(e * .128, Y(.648), -.088, .042, .014, .042), ST, S); tip(e * .128, .655, -.088, .030, .040, .030, ST); on("rod", M.at(e * .146, Y(0), -.110, .013, .55, .013), rgb("#c3cdd6"), { gloss: .5 }); }
+    window_(0, .500, -.092, .105, .085, 3);
+    /* the bay: three dark sides full of little panes, a slate cap, and the stone it rests on */
+    for(const s of [-1, 1, 0]){ const T = chain(M.at(s * .066, Y(.355), -.150 + Math.abs(s) * .020), M.ry(s * .80)), w = s ? .062 : .082; on("sharp", chain(T, M.at(0, 0, .012, w + .010, .150, .040)), BL, { gloss: .25 }); on("sharp", chain(T, M.at(0, 0, -.011, w * .84, .120, .008)), GL, lamp); for(let i = 1; i < 3; i++) on("sharp", chain(T, M.at((i / 3 - .5) * w * .84, 0, -.017, .005, .120, .006)), BL); for(const y of [-.022, .022]) on("sharp", chain(T, M.at(0, y, -.017, w * .84, .0045, .006)), BL); }
+    on("sharp", M.at(0, Y(.434), -.122, .180, .014, .110), BL, { gloss: .2 }); on("sharp", M.at(0, Y(.277), -.122, .180, .014, .110), BL, { gloss: .2 }); on("hip", M.at(0, Y(.463), -.112, .196, .048, .118), SL, { kind: 7, b: 4, gloss: .15 }); on("sharp", M.at(0, Y(.489), -.105, .100, .006, .060), mix(SL, [0, 0, 0], .2), S); for(const [v, w, d, h] of [[.264, .182, .112, .014], [.251, .150, .096, .014], [.238, .112, .078, .014], [.225, .070, .058, .014]]) on("soft", M.at(0, Y(v), -.085 - d * .30, w, h, d), ST, S); on("ball", M.at(0, Y(.214), -.108, .012, .012, .012), ST, S);
+    /* the door, in its arch, a narrow window on each side of it, and the mezuzah */
+    on("sharp", M.at(0, Y(.106), -.098, .166, .214, .05), ST, S); for(const e of [-1, 1]) for(let i = 0; i < 4; i++) on("sharp", M.at(e * .088, Y(.022 + i * .052), -.096, .026, .026, .046), ST, S); on("sharp", M.at(0, Y(.197), -.124, .142, .022, .008), mix(ST, [0, 0, 0], .10), S); on("sharp", M.at(0, Y(.084), -.116, .124, .176, .02), mix(ST, [0, 0, 0], .16), S);
+    on("sharp", M.at(0, Y(.079), -.124, .104, .160, .03), D, { kind: 3, a: 0, b: 2, gloss: .3 }); for(const q of [-1, 1]) on("sharp", chain(M.at(q * .030, Y(.171), -.128), M.rz(q * .20), M.at(0, 0, 0, .066, .012, .030)), ST, S); for(const e of [-1, 1]){ for(const [v, h] of [[.028, .030], [.068, .038], [.112, .036]]) on("soft", M.at(e * .023, Y(v), -.141, .036, h, .006), mix(D, [1, 1, 1], .22), { gloss: .4 }); on("soft", M.at(e * .023, Y(.146), -.141, .028, .020, .006), GL, lamp);
+      on("sharp", M.at(e * .118, Y(.098), -.094, .046, .098, .016), ST, S); on("sharp", M.at(e * .118, Y(.098), -.103, .028, .078, .010), BL, { gloss: .3 }); on("sharp", M.at(e * .118, Y(.098), -.109, .020, .068, .006), GL, lamp); on("sharp", M.at(e * .118, Y(.098), -.113, .003, .068, .004), BL); } on("dot", M.at(-.045, Y(.090), -.146, .0065), GOLD, METAL); on("soft", M.at(0, Y(.180), -.140, .026, .008, .020), BL, { gloss: .4 });
+    if(o.stamp) [..."770"].forEach((c, i) => o.stamp(c, -.020 + i * .020, Y(.197), -.131, .00026, BL)); mezuzah(on, .066, Y(.132), -.130, .25);
+    /* the garden in front, the brick wall round it, and the steps up between two posts */
+    on("sharp", M.at(0, -U / 2, -.09, 1.06, U, .42), rgb("#7fa862"), { gloss: .02 }); on("sharp", M.at(0, -U / 2 - .002, -.185, .24, U, .235), rgb("#b98a78"), { kind: 20, a: 10, b: 3, gloss: .04 }); for(const [y, z, w] of [[0, -.362, .235], [.021, -.330, .235], [.042, -.298, .235], [U - .001, -.176, .20], [U + .010, -.150, .18]]){ on("sharp", M.at(0, -y - .009, z, w, .018, .07), R, B(14, 1)); on("sharp", M.at(0, -y - .0185, z - .003, w + .006, .006, .076), ST, S); }
+    for(const e of [-1, 1]){ on("sharp", M.at(e * .345, -.052, -.315, .37, .104, .035), R, B(17, 5)); on("sharp", M.at(e * .345, -.108, -.315, .385, .012, .050), ST, S); on("sharp", M.at(e * .142, -.068, -.320, .054, .136, .054), R, B(3, 7)); on("sharp", M.at(e * .142, -.141, -.320, .068, .014, .068), ST, S);
+      for(const [x, h, k] of [[.27, .045, .050], [.36, .050, .058], [.45, .045, .052]]) on("bush", M.at(e * x, -U - h * .8, -.235, k, h, .040), rgb(x === .36 ? "#4a8a42" : "#58994c"), { kind: 5 });
+      tip(e * .142, .148 - U, -.320, .046, .036, .046, ST);
+      /* the black railing up to the door, and white flowers along the bottom of the house */
+      on("sharp", M.at(e * .118, -.150, -.232, .006, .006, .150), BL, { gloss: .4 }); for(let i = 0; i < 6; i++) on("sharp", M.at(e * .118, -.105, -.300 + i * .027, .004, .090, .004), BL, { gloss: .4, cast: false });
+      for(let i = 0; i < 12; i++) on("dot", M.at(e * (.235 + i * .024), -U - .070 - (i * 7 % 5) * .008, -.262 - (i % 3) * .006, .0085), i % 4 ? [1, 1, .97] : rgb("#ff8fb8"), { gloss: .1, cast: false }); }
+    on("bush", M.at(-.208, Y(.085), -.200, .038, .100, .038), rgb("#3f7a3b"), { kind: 5 }); on("bush", M.at(.208, Y(.060), -.200, .040, .062, .040), rgb("#4a8a42"), { kind: 5 });
   },
   house(on){
     const W = rgb("#f8e9c8"), R = rgb("#c8503c"), F = rgb("#fffaf0"), GL = rgb("#8fc9ea"); on("sharp", M.at(0, -.275, .06, .80, .55, .56), W, { kind: 8, gloss: .04 }); on("gable", M.at(0, -.55, .06, .80, .36, .54), W, { gloss: .04 });
     for(const e of [-1, 1]) on("sharp", chain(M.at(e * .235, -.735, .06), M.rz(e * .735), M.at(0, 0, 0, .70, .055, .70)), R, { kind: 7, b: 9, gloss: .10 }); on("sharp", M.at(.26, -.86, .16, .11, .24, .11), rgb("#b9744f"), { gloss: .05 });
-    on("sharp", M.at(-.16, -.205, -.225, .245, .425, .03), F, { gloss: .1 }); on("sharp", M.at(-.16, -.195, -.240, .180, .385, .02), rgb("#3f7fb8"), { gloss: .35 }); on("ball", M.at(-.215, -.19, -.256, .013), GOLD, METAL); mezuzah(on, -.058, -.265, -.244, .52);
+    on("sharp", M.at(-.16, -.205, -.225, .245, .425, .03), F, { gloss: .1 }); on("sharp", M.at(-.16, -.195, -.240, .180, .385, .02), rgb("#3f7fb8"), { gloss: .35 }); on("ball", M.at(-.215, -.19, -.256, .013), GOLD, METAL); mezuzah(on, -.058, -.314, -.244, .52);
     for(const [x, y, s] of [[.19, -.31, 1], [0, -.665, .62]]){ on("sharp", M.at(x, y, -.222, .26 * s, .24 * s, .03), F, { gloss: .1 }); on("sharp", M.at(x, y, -.234, .215 * s, .195 * s, .02), GL, { gloss: 1 }); on("sharp", M.at(x, y, -.245, .018, .20 * s, .012), F); on("sharp", M.at(x, y, -.245, .215 * s, .018, .012), F); }
     on("sharp", M.at(-.16, -.012, -.30, .30, .024, .14), rgb("#b9b2a4")); for(const [x, k] of [[.33, .10], [.19, .085], [-.375, .09]]) on("bush", M.at(x, -.055, -.27, k, k * .72, k * .8), rgb("#5cae50"), { kind: 5 });
   },
+  mikdash,
   spoon(on, o){
     const T = o.at || M.at(), W = rgb("#c98f4e"); on("head", chain(T, M.at(0, 0, 0, .155, .34, .155)), W, { kind: 3, a: 1, b: 2, gloss: .25 }); on("rod", chain(T, M.at(0, -.32, 0, .062, .60, .062)), W, { kind: 3, a: 1, b: 2, gloss: .25 }); on("ball", chain(T, M.at(0, -.93, 0, .058, .050, .058)), W, { gloss: .25 });
     if(o.honey){ const O = { gloss: 1 }; for(let i = 0; i < 4; i++) on("ball", chain(T, M.at(0, -.035 - i * .056, 0, .115 + Math.sin((i + 1) / 5 * 3.14) * .052, .030, .115 + Math.sin((i + 1) / 5 * 3.14) * .052)), HONEY, O); const q = o.calm ? .5 : (o.t * .9) % 1; on("ball", chain(T, M.at(0, .015 + q * .05, 0, .050 - q * .012, .060 + q * .06, .050 - q * .012)), HONEY, O); }
   }
 };
+/* A plaited loaf, one long: two rows of fat plaits, each coming up from its own side, over the top, and in under the next one from
+   the other side. High in the middle, narrow at the ends, and sesame where the egg was brushed on */
+const CRUST = ["#c8762b", "#bf6c24", "#d08234"].map(rgb), SESAME = ["#fdf0cf", "#f3dcab", "#fff6df"].map(rgb);
+function loaf(on, T, seed){
+  const r = dice(seed), n = 13; T = chain(T, M.rx(.16)); on("ball", chain(T, M.at(0, -.095, 0, .43, .110, .175)), rgb("#c98a42"), { gloss: .2 });
+  for(let i = 0; i < n; i++){
+    const t = (i + .5) / n, e = Math.pow(Math.sin(t * Math.PI), .62), side = i % 2 ? 1 : -1, P = chain(T, M.at((t - .5) * .90, -(.046 + .128 * e), side * (.010 + .066 * e)), M.ry(side * (.60 + r() * .12)), M.rx(-side * .30), M.rz(.20)), k = [.054 + .068 * e, .050 + .058 * e, .056 + .138 * e].map(v => v * (.96 + r() * .08));
+    on("lobe", chain(P, M.at(0, 0, 0, ...k)), CRUST[i % 3], { kind: 25, a: seed + i * 1.37, gloss: .62 });
+    for(let j = 0; j < 11; j++){ const z = (r() - .5) * 1.25, x = (r() - .5) * .95, y = -Math.sqrt(Math.max(0, 1 - x * x - z * z)); if(y > -.45) continue; const q = swell([x, y, z]); on("dot", chain(P, M.at(...q.map((v, h) => v * k[h])), M.ry(r() * 6), M.at(0, 0, 0, .0112, .0046, .0064)), SESAME[j % 3], { gloss: .35, cast: false }); }
+  }
+}
 const NIGHT = [.20, .24, .44];        /* o.dim: it stands in the dark. The light in the town goes on when a whole street is lit */
+/* What is for Shabbos, for Yom Tov or for a mitzvah isn't put down on the ground, and a Sefer Torah, a siddur, a megillah and the parchment of a
+   mezuzah never are. On the path and in the town they have a little table, with a white cloth, or with velvet. How high it is and how wide, from its middle; dim: in the dark */
+const VELVET = new Set(["torah", "megillah", "siddur", "mezuzah"]);
+export const TABLED = new Set([...VELVET, "candles", "challah", "kiddush", "matzah", "esrog", "lulav", "shofar", "apple", "rimon", "fruit", "mishloach"]);
+export const laid = (on, name, high, wide, dim) => { const v = VELVET.has(name), T = M.at(0, 0, 0, wide, high, wide * .84), c = q => dim ? mix(q, NIGHT, .66) : q; on("cloth", T, c(v ? rgb("#23448f") : [.93, .92, .89]), { gloss: v ? .22 : .08 }); on("trim", T, c(GOLD), { gloss: dim ? .1 : .5 }); };
 export const THINGS = Object.keys(ON);
 export const solid = n => Object.hasOwn(ON, n);
 /* Most are drawn round their own middle. These reach further to one side: a shofar to the right, a mezuzah to the left, where
    its parchment lies. So on the path the end of the shofar was off the screen, and in the town it was inside a house.
    `middle` says how far to move one over, and how big it may be, to stand in the middle of a space one wide */
-const REACH = { shofar: [-.43, .76], grogger: [-.05, .68], mezuzah: [-.54, .18], "770": [-.56, .56] };
+const REACH = { shofar: [-.43, .76], grogger: [-.05, .68], mezuzah: [-.54, .18], "770": [-.56, .56], mikdash: [-.57, .57] };
 export const reach = n => REACH[n] || [-.5, .5], middle = n => { const [l, r] = reach(n), k = Math.min(1, 1 / (r - l)); return [-(l + r) / 2 * k, k]; };
 
 /* the same shapes, for whoever builds something out of them (street.js, town.js): parts(S)(where) puts one down */

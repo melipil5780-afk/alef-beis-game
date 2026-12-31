@@ -1,6 +1,6 @@
-/* Blast off: a letter goes nowhere until it has its nekudah.
+/* The siddur: a letter goes nowhere until it has its nekudah.
  *
- * Two or three letters stand on their pads, and he is holding a kometz. She asks for
+ * Two or three letters stand there, each on an open siddur, and he is holding a kometz. She asks for
  * one of them. He gives it the kometz, by dragging it there or just by touching the letter,
  * and it lights up underneath: "Kometz Beis, bo", and up it goes, through the clouds and out
  * among the stars. That is how reading is taught here: the nekudah, the letter, and the two
@@ -8,6 +8,9 @@
  *
  * Given to another letter, that one says who it is and the kometz bounces back to him. What
  * counts as an answer is in ask.js, the same as in the bubbles and the train.
+ *
+ * The very first time, the kometz says who it is, by itself, before it goes to any letter. And only letters he already
+ * finds by ear are here, as soon as there are two (joins() in learn.js): the letter by itself, the nekudah by itself, and then the two.
  *
  * Once he has another nekudah the question turns round now and then. One letter stands there, and
  * two or three nekudos are his to give: "Patach Beis, ba". With the wrong one under it the letter
@@ -20,9 +23,9 @@ import * as L from "./learn.js";
 import { makeAsk } from "./ask.js";
 import { friend, jiggle, picture, wordFor, point, nekudah, under as below, HUES } from "./art.js";
 import { bare, nekOf, withNek, KOMETZ as KOMETZ_ } from "./letters.js";
-import { follow } from "./tell.js";
+import { follow, yourTurn } from "./tell.js";
 import { real } from "./stage.js";
-import { launchpad } from "./glade.js";
+import { siddurim } from "./glade.js";
 
 const FLIGHTS = 4;            /* in a round. The last time they are all up there together */
 const KOMETZ = `<svg viewBox="0 0 100 80"><g fill="#3b2a86" stroke="#fff" stroke-width="7" stroke-linejoin="round" paint-order="stroke"><path d="M12 10h76a7 7 0 0 1 7 7v6a7 7 0 0 1-7 7H60v32a7 7 0 0 1-7 7h-6a7 7 0 0 1-7-7V30H12a7 7 0 0 1-7-7v-6a7 7 0 0 1 7-7z"/></g></svg>`;
@@ -38,39 +41,53 @@ export function makeBlast(app){
   function step(){
     raf = requestAnimationFrame(step); const t = Math.min(1, (performance.now() - sky.t0) / sky.ms), e = t * t * (3 - 2 * t); sky.up = sky.from + (sky.want - sky.from) * e;
     world.style.setProperty("--up", sky.up.toFixed(4)); const D = sky.up * world.clientHeight * 1.15;
-    for(const p of pads) if(!p.flying) p.el.style.translate = `0 ${D}px`;
+    for(const p of pads){ p.stand.style.translate = `0 ${D}px`; if(!p.flying) p.el.style.translate = `0 ${D}px`; }
   }
 
   /* `signs`: the nekudos he has to give. One of them is the kometz, for whichever letter she asks for */
   function build(letters, signs = ["kometz"]){
     many = signs.length > 1;
-    for(const e of world.querySelectorAll(".pad,.nek,.treat,.star")) e.remove(); been = been.slice(-3);
-    const W = world.clientWidth, H = world.clientHeight, lying = W > H, n = letters.length, w = Math.min(W / n * .92, H * (lying ? many ? .37 : .45 : .29), 260), gap = Math.min(W / n, w * 1.35);
+    for(const e of world.querySelectorAll(".pad,.nek,.treat,.star,.shtender")) e.remove(); been = been.slice(-3);
+    const W = world.clientWidth, H = world.clientHeight, lying = W > H, n = letters.length, free = W - app.edges().side * 2, w = Math.min(free / n * .92, H * (lying ? many ? .37 : .42 : .29), 260), gap = Math.min(free / n, w * 1.35);
     pads = letters.map((ch, i) => {
       const el = document.createElement("button"), hue = HUES.filter(h => h !== 28)[(round * 2 + i * 2 + 1) % 5]; el.type = "button"; el.className = "pad"; el.dataset.i = i; el.setAttribute("aria-label", "Letter " + ch); el.innerHTML = friend(ch, hue);
       const x = W / 2 - (i - (n - 1) / 2) * gap;                  /* the first one on the right */
-      el.style.cssText = `width:${w}px;height:${w * 1.3}px;left:${x - w / 2}px;top:${H * (lying ? .885 : .81) - w * 1.3}px;animation-delay:${i * .12}s`;
-      const p = { ch, el, hue, x, w, y: H * (lying ? .885 : .81) - w * .65, flying: false };
+      el.style.cssText = `width:${w}px;height:${w * 1.3}px;left:${x - w / 2}px;top:${H * (lying ? .82 : .81) - w * 1.3}px;animation-delay:${i * .12}s`;
+      const stand = document.createElement("i"); stand.className = "shtender"; stand.style.cssText = `width:${w * 1.23}px;left:${x - w * .615}px;top:${H * (lying ? .82 : .81) - w * .30}px`; world.appendChild(stand);      /* the shtender with its siddur, for when there is no 3D: that one is drawn in glade.js */
+      const p = { ch, el, stand, hue, x, w, y: H * (lying ? .82 : .81) - w * .65, flying: false };
       el.addEventListener("pointerdown", e => { e.preventDefault(); give(p); }); world.appendChild(el); return p;
     });
-    const s = many ? Math.max(96, Math.min(W * .88 / signs.length, H * .27, 230)) : Math.max(84, Math.min(W * .27, H * .20, 170)), hi = many ? s : s * .8, k = signs.length, room = Math.min(W * .94 / k, s * 1.12);
+    const s = many ? Math.max(96, Math.min(W * .88 / signs.length, H * (lying ? .31 : .27), 230)) : Math.max(84, Math.min(W * .27, H * .20, 170)), hi = many ? s : s * .8, k = signs.length, room = Math.min(W * .94 / k, s * 1.12);
     neks = signs.map((id, i) => {
-      const el = document.createElement("button"), x = W / 2 - (i - (k - 1) / 2) * room, y = H * (lying ? many ? .22 : .24 : .27); el.type = "button"; el.className = "nek"; el.dataset.nek = id; el.setAttribute("aria-label", "Nekudah " + id); el.innerHTML = many ? nekudah(id) : KOMETZ;
+      const el = document.createElement("button"), x = W / 2 - (i - (k - 1) / 2) * room, y = H * (lying ? many ? .22 : .24 : .27); el.type = "button"; el.className = many ? "nek" : "nek one"; el.dataset.nek = id; el.setAttribute("aria-label", "Nekudah " + id); el.innerHTML = many ? nekudah(id) : KOMETZ;
       el.style.cssText = `width:${s}px;height:${hi}px;left:${x - s / 2}px;top:${y - hi / 2}px`; el.addEventListener("pointerdown", grab); world.appendChild(el); return { id, el, x, y, s };
     });
   }
 
   async function next(){
-    const me = life, s = app.state; phase = "land"; q.stop(); target = null;
+    const me = life, s = app.state; phase = "land"; q.stop(); target = null; world.classList.remove("meet");
     /* the five that end a word are never given a nekudah here: he would be shown what he shouldn't learn */
-    const it = L.question(s, last, L.withNekudos(s.set), Math.random, true), read = it.ch.length > 1; target = it.ch; sound = it.sound; fair = it.group.length > 1;
+    const it = L.question(s, last, L.joins(s) || L.withNekudos(s.set), Math.random, true), read = it.ch.length > 1; if(world.clientWidth < 380) it.group = it.group.slice(0, 3);      /* four across a small phone are too small for his finger */ target = it.ch; sound = it.sound; fair = it.group.length > 1;
     if(read) build([bare(target)], L.NEK.filter(id => it.group.some(c => nekOf(c) === id))); else build(L.inOrder(it.group)); rise(0, sky.up > .1 ? 900 : 1);
     if(!app.reduced) neks.forEach((n, i) => n.el.animate([{ transform: "translateY(-60vh) rotate(-30deg)" }, { transform: "translateY(0) rotate(8deg)", offset: .7 }, { transform: "none" }], { duration: 900, delay: i * 110, easing: "ease-out", fill: "backwards" }));
     await V.wait(app.reduced ? 100 : 850); if(me !== life) return;
+    if(!read && !s.kometz){ await meet(me); if(me !== life) return; }
     phase = "ask"; S.boing();
     /* she asks by name: the kometz is what he is about to give it. So it can't count for a letter
        whose kometz he is on, the same as on the train */
     counts = read || !(sound && L.card(s.hist, target).box < L.APART); q.start(target, read ? sound : false, fair && counts, it.group.length); askFor(); nudge();
+  }
+  /* "Kometz." The very first time it comes down big, to the middle, and the letters look up at it. She says who it is, and he may say
+     it too, and then it is his to give. If she couldn't be heard, because somebody had put the tablet down, it comes again next time */
+  async function meet(me){
+    const s = app.state, here = () => me === life, k = neks[0], H = world.clientHeight, name = V.nekClip("kometz"); if(!name) return; phase = "meet"; world.classList.add("meet"); for(const p of pads) p.el.firstChild.dataset.lit = "mark";      /* in the simple pictures the letters go pale instead */
+    const lying = world.clientWidth > H, at = { translate: `0 ${lying ? 0 : H * .13}px`, scale: lying ? "1.45" : "1.7" }, big = app.reduced ? null : k.el.animate([{ translate: "0 0", scale: "1" }, at], { duration: 460, easing: "cubic-bezier(.3,1.5,.5,1)", fill: "forwards" }); if(!big) Object.assign(k.el.style, at);
+    await V.wait(app.reduced ? 100 : 420); await V.say(() => { S.sparkle(); jiggle(k.el, app.reduced); }, name); await V.done(); await V.wait(350); if(!here()) return;
+    if(s.sayIt) await yourTurn(k.el, { here, reduced: app.reduced }); if(!here()) return;
+    jiggle(k.el, app.reduced); const heard = await V.say(name); await V.done(); if(!here()) return;
+    if(heard){ s.kometz = true; app.save(); } world.classList.remove("meet"); for(const p of pads) delete p.el.firstChild.dataset.lit;
+    if(big){ big.cancel(); await k.el.animate([at, { translate: "0 0", scale: "1" }], { duration: 420, easing: "ease-in-out" }).finished.catch(() => {}); } else k.el.style.translate = k.el.style.scale = "";
+    await V.wait(250);
   }
   async function askFor(){
     const me = life, ch = target, mine = ++asks, still = () => me === life && phase === "ask" && ch === target && mine === asks;
@@ -95,7 +112,7 @@ export function makeBlast(app){
 
   /* ---------- the nekudah in his hand ---------- */
   function grab(e){
-    e.preventDefault(); e.stopPropagation(); if(phase !== "ask" || held) return; S.drop();
+    e.preventDefault(); e.stopPropagation(); if(phase === "meet"){ S.hop(); jiggle(e.currentTarget, app.reduced); } if(phase !== "ask" || held) return; S.drop();
     const n = nekAt(e.currentTarget); held = { id: e.pointerId, x: e.clientX, y: e.clientY, n }; n.el.classList.add("held"); n.el.getAnimations().forEach(a => a.cancel()); try { world.setPointerCapture(e.pointerId); } catch {}
   }
   const over = e => { const r = world.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = null, d = 1e9; for(const p of pads){ const k = Math.hypot(p.x - x, (p.y - y) * .8); if(k < d){ d = k; best = p; } } return best && d < best.w * .82 ? best : null; };
@@ -146,14 +163,14 @@ export function makeBlast(app){
     await goes(p, n); if(!here()) return;
     n.el.remove(); for(const x of neks) if(x !== n && !app.reduced) x.el.animate([{ transform: "none" }, { transform: "translateY(-70vh)" }], { duration: 420, easing: "ease-in", fill: "forwards" }).finished.then(() => x.el.remove(), () => x.el.remove()); else x.el.remove(); neks = [];
     point(p.el.firstChild, lit, true); p.el.classList.add("lit"); S.clunk(); S.sparkle(); p.t0 = performance.now(); jiggle(p.el.firstChild, app.reduced);
-    /* it lifts off its pad and trembles there, on its flames, while she reads it */
+    /* it lifts off its siddur and trembles there, in the light, while she reads it */
     const up = wears(p, lit), at = (y, r) => `translateY(${-up - y}%) rotate(${r}deg)`;
     const ready_ = app.reduced ? null : p.el.animate([{ transform: at(0, 0) }, { transform: at(9, -3), offset: .35 }, { transform: at(7, 3), offset: .5 }, { transform: at(11, -3), offset: .65 }, { transform: at(9, 3), offset: .8 }, { transform: at(12, 0) }], { duration: 1500, delay: 260, easing: "ease-in-out", fill: "both" });
     const told = V.say(() => { follow(p.el.firstChild, lit, { reduced: app.reduced }); }, ...says);
     await Promise.all([told, V.wait(app.reduced ? 300 : 900)]); if(!here()) return;
 
     /* and away. We go up with it */
-    p.flying = true; ready_ && ready_.cancel(); p.el.classList.add("off"); S.blast(); rise(1, 2300);
+    p.flying = true; ready_ && ready_.cancel(); p.el.classList.add("off"); S.rising(); rise(1, 2300);
     const W = world.clientWidth, H = world.clientHeight, dx = W / 2 - p.x, dy = H * (W > H ? .50 : .46) - p.y, k = Math.min(1.5, W * .62 / p.w, H * .56 / (p.w * 1.3));
     const fly = app.reduced ? null : p.el.animate([{ transform: at(12, 0) }, { transform: at(4, 0) + " scale(1.08,.9)", offset: .07 }, { transform: `translate(${dx * .3}px,${dy - H * .26}px) scale(${(1 + k) / 2}) rotate(-5deg)`, offset: .5, easing: "ease-in-out" }, { transform: `translate(${dx}px,${dy}px) scale(${k})` }], { duration: 2300, easing: "ease-in", fill: "forwards" });
     if(fly) await fly.finished.catch(() => {}); else p.el.style.transform = `translate(${dx}px,${dy}px) scale(${k})`;
@@ -172,7 +189,7 @@ export function makeBlast(app){
   /* everybody who went up tonight is still there */
   async function together(me, p){
     const W = world.clientWidth, H = world.clientHeight, all = L.apart([...new Map(been.map(b => [b.ch, b])).values()].map(b => b.ch)).map(c => been.find(b => b.ch === c)); world.querySelectorAll(".treat").forEach(e => e.remove()); p.el.remove(); pads = pads.filter(x => x !== p);
-    const w = Math.min(W * .34, H * .34, 190); all.forEach((b, i) => { const e = document.createElement("i"), a = i / all.length * 6.283 - 1.2; e.className = "star afloat"; e.innerHTML = friend(b.ch, b.hue); e.style.cssText = `width:${w}px;height:${w * 1.3}px;left:${W / 2 + Math.cos(a) * W * .25 - w / 2}px;top:${H * .5 + Math.sin(a) * H * .24 - w * .65}px;animation-delay:${-i * .6}s`; world.appendChild(e); if(!app.reduced) e.animate([{ scale: "0", rotate: "-90deg" }, { scale: "1.15", rotate: "8deg", offset: .75 }, { scale: "1", rotate: "0deg" }], { duration: 620, delay: i * 130, easing: "ease-out", fill: "backwards" }); });
+    const w = Math.min(W * .34, H * .27, 190); all.forEach((b, i) => { const e = document.createElement("i"), a = i / all.length * 6.283 - 1.2; e.className = "star afloat"; e.innerHTML = friend(b.ch, b.hue); e.style.cssText = `width:${w}px;height:${w * 1.3}px;left:${W / 2 + Math.cos(a) * W * .25 - w / 2}px;top:${H * .575 + Math.sin(a) * H * .20 - w * .65}px;animation-delay:${-i * .6}s`; world.appendChild(e); if(!app.reduced) e.animate([{ scale: "0", rotate: "-90deg" }, { scale: "1.15", rotate: "8deg", offset: .75 }, { scale: "1", rotate: "0deg" }], { duration: 620, delay: i * 130, easing: "ease-out", fill: "backwards" }); });
     S.sparkle(); V.next(() => me === life, V.has("react-lookatthat")); await V.wait(app.reduced ? 900 : 3000);
   }
 
@@ -180,7 +197,7 @@ export function makeBlast(app){
   let rt = 0, seen = "";
   window.addEventListener("resize", () => { if(app.current !== "blast") return; clearTimeout(rt); rt = setTimeout(() => { if(app.current === "blast" && seen !== world.clientWidth + "x" + world.clientHeight){ seen = world.clientWidth + "x" + world.clientHeight; life++; held = null; sky.up = sky.want = 0; next(); } }, 250); });
 
-  const solid = launchpad(world, sky); let down = () => {};
+  const solid = siddurim(world, sky); let down = () => {};
   return {
     enter(){ life++; round = 0; been = []; held = null; sky.up = sky.want = sky.from = 0; app.show("blast"); seen = world.clientWidth + "x" + world.clientHeight; next(); cancelAnimationFrame(raf); raf = requestAnimationFrame(step); down(); down = real(app, "blast", world, solid); },
     freeze(){ V.hush(); clearTimeout(idle); held = null; },

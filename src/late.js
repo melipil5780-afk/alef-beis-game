@@ -13,7 +13,7 @@ import * as S from "./sfx.js";
 import * as R from "./rows.js";
 import * as Z from "./lessons.js";
 import * as L from "./learn.js";
-import { sign, onCard, nekudah } from "./art.js";
+import { sign, onCard, nekudah, word } from "./art.js";
 import { nameOf, idOf, nekOf, bare } from "./letters.js";
 import { chart } from "./chart.js";
 
@@ -131,4 +131,4 @@ export function makeLate(app){
   };
 }
 /* what is what, on one letter, and which way it goes */
-const HOW = `<svg class="how" viewBox="0 0 340 130" aria-hidden="true"><g fill="none" stroke="#2f6a91" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M76 46h16M76 98h16"/><path d="M322 108H214M224 100l-10 8 10 8"/></g><g class="lab" font-size="15" fill="#5d5346" text-anchor="end"><text x="68" y="51">letter</text><text x="68" y="103">nekudah</text></g><svg x="88" y="4" width="94" height="122" viewBox="0 0 100 130" color="#332e27">${sign(R.at("kometz", R.lettersOf("kometz")[1])).replace(/^<svg[^>]*>|<\/svg>$/g, "")}</svg><g font-size="56" fill="#332e27" text-anchor="middle"><text x="308" y="84">א</text><text x="268" y="84">בּ</text><text x="230" y="84">ג</text></g></svg>`;
+const HOW = `<svg class="how" viewBox="0 0 340 130" aria-hidden="true"><g fill="none" stroke="#2f6a91" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M76 46h16M76 98h16"/><path d="M322 108H214M224 100l-10 8 10 8"/></g><g class="lab" font-size="15" fill="#5d5346" text-anchor="end"><text x="68" y="51">letter</text><text x="68" y="103">nekudah</text></g><svg x="88" y="4" width="94" height="122" viewBox="0 0 100 130" color="#332e27">${sign(R.at("kometz", R.lettersOf("kometz")[1])).replace(/^<svg[^>]*>|<\/svg>$/g, "")}</svg><g fill="#332e27">${word("א", 308, 84, 30)}${word("\uFB31", 268, 84, 30)}${word("ג", 230, 84, 30)}</g></svg>`;
