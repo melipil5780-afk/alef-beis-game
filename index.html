@@ -6,13 +6,13 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <title>Alef Beis</title>
 <!-- what shows when somebody sends the link to a friend -->
-<meta name="description" content="A Hebrew letters game for three- and four-year-olds.">
+<meta name="description" content="The Alef-Beis with all its nekudos: a game for ages 3 to 4, another for ages 5 to 6, and short lessons for anyone older.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Alef Beis">
-<meta property="og:description" content="A Hebrew letters game for three- and four-year-olds.">
+<meta property="og:description" content="The Alef-Beis with all its nekudos: a game for ages 3 to 4, another for ages 5 to 6, and short lessons for anyone older.">
 <meta property="og:url" content="https://melipil5780-afk.github.io/alef-beis-game/">
 <meta property="og:image" content="https://melipil5780-afk.github.io/alef-beis-game/icons/icon-512.png">
-<meta name="claude:search" content="Alef Beis is a Hebrew letter game for three and four year olds, said throughout by one familiar grown-up rather than a synthetic voice, in the Ashkenazi pronunciation. Four little games: popping bubbles, filling letters with honey, sending a letter up among the stars by giving it its nekudah, and a train read from right to left. There is no score, no timer and no way to lose.">
+<meta name="claude:search" content="Alef Beis teaches the Hebrew letters and nekudos, said throughout by one familiar grown-up rather than a synthetic voice, in the Ashkenazi pronunciation. Ages 3 to 4 have four little games: popping bubbles, filling letters with honey, sending a letter up among the stars by giving it its nekudah, and a train read from right to left. Ages 5 to 6 have a Mitzvah Tank that goes from house to house, and every house is a letter with a nekudah. Anyone older has short lessons in words. There is no timer and no way to lose.">
 <link rel="stylesheet" href="src/style.css">
 
 <!-- Add to Home Screen: it opens like an app, with no address bar for a
@@ -33,27 +33,58 @@
   <!-- ============ choose a game ============ -->
   <section class="screen" data-screen="home" id="scHome">
     <h1 class="sr">Alef Beis</h1>
+    <button class="icon" id="toTown" type="button" aria-label="Back to the town"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20V9l4.500-4L12 9v11zM12 20V11l4.500-4L21 11v9z"/><path d="M6.500 13h2M15.500 15h2"/></svg></button>
     <div class="menu">
       <button class="tile" data-game="pop" type="button">
-        <span class="shot plain">א</span>
+        <span class="shot"><img src="art/card-pop.webp" alt="" loading="lazy" draggable="false"></span>
         <b>Bubbles</b>
       </button>
       <button class="tile" data-game="train" type="button">
-        <span class="shot plain">בּ</span>
+        <span class="shot"><img src="art/card-train.webp" alt="" loading="lazy" draggable="false"></span>
         <b>Train</b>
       </button>
       <button class="tile" data-game="honey" type="button">
-        <span class="shot plain">ג</span>
+        <span class="shot"><img src="art/card-honey.webp" alt="" loading="lazy" draggable="false"></span>
         <b>Honey</b>
       </button>
       <button class="tile" data-game="blast" type="button">
-        <span class="shot plain">ד</span>
+        <span class="shot"><img src="art/card-blast.webp" alt="" loading="lazy" draggable="false"></span>
         <b>Blast off</b>
       </button>
     </div>
     <!-- the friend who walks with him, and everybody asleep at the end of the day -->
     <button id="pal" type="button" aria-label="Your letter friend"></button>
+    <!-- what the Jewish calendar has standing beside the path today: src/year.js -->
+    <div id="deck"></div>
     <div id="night" hidden><i class="moon"></i><i class="blossom"></i><div class="beds"></div></div>
+  </section>
+
+  <!-- ============ five and six: the town, and the Mitzvah Tank ============ -->
+  <section class="screen" data-screen="town" id="scTown" hidden>
+    <h2 class="sr">The town</h2>
+    <div id="town" class="world"></div>
+  </section>
+  <section class="screen" data-screen="tank" hidden>
+    <div class="topbar">
+      <button class="icon" data-home type="button" aria-label="Back to the town">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5.5 10v9h13v-9"/></svg>
+      </button>
+    </div>
+    <div id="tank" class="world" data-hour="morning"></div>
+  </section>
+
+  <!-- ============ learning it late: lessons in words ============ -->
+  <section class="screen" data-screen="late" id="scLate" hidden><div id="late"></div></section>
+
+  <!-- ============ whose game is it? ============ -->
+  <section class="screen" data-screen="who" id="scWho" hidden>
+    <div id="who">
+      <h2>Who is playing?</h2>
+      <button type="button" data-who="small"><img src="art/things/spoon.webp" alt=""><span><b>Ages 3 to 4</b><i>One letter at a time, in four games.</i></span></button>
+      <button type="button" data-who="big"><img src="art/things/tank.webp" alt=""><span><b>Ages 5 to 6</b><i>The Mitzvah Tank: every letter with every nekudah.</i></span></button>
+      <button type="button" data-who="late"><img src="art/things/siddur.webp" alt=""><span><b>Older, or grown up</b><i>Short lessons, for somebody learning to read it now.</i></span></button>
+      <p>Each has its own progress. The ages are in the grown-up settings.</p>
+    </div>
   </section>
 
   <!-- ============ a new letter arrives ============ -->
@@ -127,8 +158,26 @@
 <div id="panel" hidden>
   <div class="sheet" role="dialog" aria-label="Grown-up settings">
     <h2>Grown-up settings</h2>
-    <p class="sub">It starts with four letters, א בּ ג ד, and the rest come one at a time, in the order of the Alef-Beis.</p>
+    <label>Who is playing?</label>
+    <div class="seg" id="whoSeg">
+      <button type="button" data-who="small" aria-pressed="true">Ages 3&ndash;4</button>
+      <button type="button" data-who="big" aria-pressed="false">Ages 5&ndash;6</button>
+      <button type="button" data-who="late" aria-pressed="false">Older</button>
+    </div>
+    <p class="sub" id="whoNow" style="margin:6px 0 0"></p>
 
+    <div data-for="big">
+    <label>How it is going</label>
+    <p class="sub" id="townNow" style="margin:4px 0 8px"></p>
+    <div class="hold" id="townChart"></div>
+    <p class="sub" style="margin:6px 0 0">Every place in the chart is a window in the town. It lights up the first time it is read without help, and never goes out. Green ones are known: right again and again, on more than one day. Children see only the windows.</p>
+    <label>The streets</label>
+    <div class="letters neks" id="streets"></div>
+    <p class="sub" id="streetsNow" style="margin:6px 0 0"></p>
+    </div>
+
+
+    <div data-for="small">
     <label>How it is going</label>
     <p class="sub" id="report" style="margin:4px 0 0"></p>
     <ul id="ladder"></ul>
@@ -147,8 +196,11 @@
     <label>Letters that come after</label>
     <div class="letters" id="littleGrid"></div>
     <p class="warn" id="warn"></p>
-    <p class="sub" style="margin:6px 0 0">Green ones are in the games. If your child already knows some others, tap them: they come next, one for each day of play. Tap a green one to take it out. A letter you have not recorded yet waits until you have.</p>
-    <button class="mini" id="startOver" type="button">Start the letters over</button>
+        <p class="sub" style="margin:6px 0 0">Green ones are in the games. If your child already knows some others, tap them: they come next, one for each day of play. Tap a green one to take it out.<span id="unsaid" hidden> A letter you have not recorded yet waits until you have.</span></p>
+
+    <label>The nekudos</label>
+    <div class="letters neks" id="nekGrid"></div>
+    <p class="sub" id="nekNow" style="margin:6px 0 0"></p>
 
     <div class="row">
       <div class="txt"><b>New letters come by themselves</b><span>In a little parcel to open. It starts with alef, beis, gimmel and daled, then never more than one a day.</span></div>
@@ -172,7 +224,9 @@
       <button type="button" data-stage="5" aria-pressed="false">4 and up</button>
     </div>
     <p class="sub" style="margin:6px 0 0">This only sets the limits: up to 3, 4 or 5 letters to choose between, and a new letter about every other day of play, or every day from four. Inside that, the game goes by how it is going.</p>
+    </div>
 
+    <div data-for="small">
     <label>The path</label>
     <p class="sub" style="margin:4px 0 0">After every round it is back to the path. One place is the favourite, which the game works out by itself, and the other is something new. One of them is always a game of finding letters.</p>
     <p class="ask1">Places to choose from</p>
@@ -181,6 +235,9 @@
       <button type="button" data-n="3" aria-pressed="false">3</button>
       <button type="button" data-n="4" aria-pressed="false">All four</button>
     </div>
+    </div>
+
+    <div data-for="small big">
     <p class="ask1">Minutes of play in a day</p>
     <div class="seg" id="minutesSeg">
       <button type="button" data-n="5" aria-pressed="false">5</button>
@@ -197,7 +254,12 @@
     <div class="opens" id="opens">
       <button type="button" data-open="pop">Bubbles</button><button type="button" data-open="honey">Honey</button><button type="button" data-open="blast">Blast off</button><button type="button" data-open="train">Train</button>
     </div>
+    <p class="ask1">Shabbos and Yom Tov beside the path</p>
+    <p class="sub" style="margin:0 0 8px"><span id="yomNow"></span> It follows the Jewish calendar by itself: candles and challah on a Friday, the menorah before Chanukah and one more light every day. Tap one to have a look at it now.</p>
+    <div class="opens" id="yoms"></div>
+    </div>
 
+    <div data-for="small big">
     <div class="row">
       <div class="txt"><b>Hold the bubbles still</b><span>Moving bubbles are the fun part, but if little fingers can't catch them yet, this parks them.</span></div>
       <button class="sw" id="swStill" type="button" role="switch" aria-pressed="false" aria-label="Hold the bubbles still"></button>
@@ -207,12 +269,14 @@
       <div class="txt"><b>Simple pictures</b><span>Flat drawings instead of 3D. Turn it on if the games feel slow on this device.</span></div>
       <button class="sw" id="swFlat" type="button" role="switch" aria-pressed="false" aria-label="Simple pictures"></button>
     </div>
+    </div>
 
     <div class="row">
       <div class="txt"><b>Pops and clunks</b><span>The little game noises. Off leaves only your voice.</span></div>
       <button class="sw" id="swSfx" type="button" role="switch" aria-pressed="true" aria-label="Game sounds"></button>
     </div>
 
+    <div data-for="small big">
     <div class="row">
       <div class="txt"><b>Music on the way in</b><span>A quiet tune on the opening page and in the meadow. Never in a game, so the letters are easy to hear.</span></div>
       <button class="sw" id="swMusic" type="button" role="switch" aria-pressed="true" aria-label="Music on the way in"></button>
@@ -228,7 +292,18 @@
       <button class="sw" id="swWord" type="button" role="switch" aria-pressed="true" aria-label="Say the word after"></button>
     </div>
 
+    <div class="row" id="rowSay" hidden>
+      <div class="txt"><b>&ldquo;Now you say it!&rdquo;</b><span>With a new letter, and once in the honey game, there is a quiet moment for your child to say it. The game doesn't listen, and nothing depends on it.</span></div>
+      <button class="sw" id="swSay" type="button" role="switch" aria-pressed="true" aria-label="Now you say it"></button>
+    </div>
+    </div>
+
+    <div data-for="small big">
     <div class="tip"><b>The part that matters most</b><p>Sit alongside and talk about it. A grown-up talking alongside is what makes it stick.</p><p id="together" style="margin-top:8px"></p></div>
+    </div>
+
+    <p class="warn" id="said"></p>
+    <button class="mini plain" id="startOver" type="button">Start over from the beginning</button>
 
     <button class="done2" id="panelDone" type="button">Back to the games</button>
   </div>

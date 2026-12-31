@@ -19,7 +19,7 @@
  */
 
 import { people } from "./stage.js";
-import { font } from "./art.js";
+import { font, ink, inBubble, lineOf, GLYPH as PAGE } from "./art.js";
 
 /* ---------- shaders ---------- */
 
@@ -398,15 +398,16 @@ function build(W, H, cam, F, floor, unit){
 
 /* ---------- letters, as the distance to their own edge ---------- */
 
-const G = 128, BOX = 1.62;           /* texture size; the box, in letter heights */
+const G = 128, BOX = 1.62, SIZE = 1.16;           /* texture size; the box, in letter heights and in bubbles */
 function edgeOf(ch){
   const S = 256, c = document.createElement("canvas"); c.width = c.height = S;
   const x = c.getContext("2d", { willReadFrequently: true });
   const em = S / BOX;
   x.font = font(em * 1.12); x.textBaseline = "alphabetic"; x.fillStyle = "#000";
-  const m = x.measureText(ch);
-  /* middled by what is drawn, not by the font's own box: that is what the eye does */
-  x.fillText(ch, S / 2 + (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, S / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+  /* with its nekudah: both of them, as big as goes in the bubble, exactly as on the flat one (art.js). SIZE: how many bubbles across the box is */
+  if(ch.length > 1){ const p = inBubble(ch), k = S / 2 / SIZE / 100; x.setTransform(k * p.u, 0, 0, k * p.u, S / 2 + p.x * k, S / 2 + p.y * k); ink(x, ch, true, 0, true); x.setTransform(1, 0, 0, 1, 0, 0); }
+  /* and by itself: middled by what is drawn, not by the font's own box: that is what the eye does. Its own dot is the big one, as everywhere */
+  else { x.font = font(); x.textAlign = "center"; const m = x.measureText(ch), k = em * 1.12 / PAGE.size; x.setTransform(k, 0, 0, k, S / 2 - k * (PAGE.x + (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2), S / 2 - k * (lineOf(ch) + (m.actualBoundingBoxDescent - m.actualBoundingBoxAscent) / 2)); ink(x, ch); x.setTransform(1, 0, 0, 1, 0, 0); }
   const a = x.getImageData(0, 0, S, S).data, INF = 1e9;
   const far = want => {
     const d = new Float64Array(S * S), f = new Float64Array(S), v = new Int32Array(S), z = new Float64Array(S + 1);
@@ -551,7 +552,7 @@ async function start(){
   }
   function bubble(b){
     f1("uMini", 0); f1("uOnly", 0); f1("uA", 1); f1("uHue", b.hue); f1("uSeed", b.wob); f1("uPop", b.pop || 0);
-    f1("uInk", b.ink); f1("uMilk", .35 + .65 * b.ink); f1("uSize", 1.16);
+    f1("uInk", b.ink); f1("uMilk", .35 + .65 * b.ink); f1("uSize", SIZE);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, glyph(b.ink ? b.shown : ""));
     lean(b.x, b.y);
     at(b.x, b.y, b.r * b.sx * 1.12, b.r * b.sy * 1.12);
@@ -572,7 +573,7 @@ async function start(){
     const c = cam(), see = { F, cx: c[0], cy: c[1], px }, clock = { t, dt, calm, touched: null };
     for(const { svg, r, pic } of list){
       if(r.w < 4) continue; const all = [who.pose(svg, r, r.x, r.y, 1, 0, clock, { free: 1, gaze: [0, .1] })];
-      if(pic && pic.w > 4) all.push(who.pictured(pic.svg ? who.drawing("w" + pic.svg.length, pic.svg, "-30 -24 160 140") : who.emoji(pic.text), pic.cx, pic.cy, 0, pic.w / 100));
+      if(pic && pic.w > 4) all.push(who.pictured(pic.src ? who.photo(pic.src) : pic.svg ? who.drawing("w" + pic.svg.length, pic.svg, -24) : who.emoji(pic.text), pic.cx, pic.cy, 0, pic.w / 100));
       use(who.P); who.ready(who.P); const f = (n, ...v) => who.P.u[n] && gl["uniform" + v.length + "f"](who.P.u[n], ...v);
       f("uCast", 0); f("uSun", -.42, -.76, -.50); f("uSunC", 1.0, 1.0, .94); f("uSkyC", .58, .70, .78); f("uGndC", .34, .46, .48); f("uFog", 1, 1, 1, 0); f("uFogAt", 0, 0); f("uSoft", 0);
       gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, noShadow); gl.uniform1i(who.P.u.uShadow, 8); gl.uniformMatrix4fv(who.P.u.uShade, false, noShade);

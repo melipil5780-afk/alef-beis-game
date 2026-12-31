@@ -14,7 +14,7 @@
  * A letter is not a solid that can turn. It is a thick shape that always faces
  * him, because a letter turned round is a different letter.
  */
-import { lineOf, font, GLYPH } from "./art.js";
+import { lineOf, font, GLYPH, ink, middle, deep } from "./art.js";
 import { bare } from "./letters.js";
 
 
@@ -72,7 +72,7 @@ precision mediump float; void main(){}`;
    11 floorboards  12 a spotted tablecloth  13 wallpaper  14 a sandy path */
 const SOLID_F = LOOK + LIGHT + `
 in vec3 vP, vN, vO; flat in vec4 vC, vM; out vec4 o;
-uniform vec3 uG1, uG2; uniform vec4 uTrack; uniform float uRoll, uSea, uUnit;
+uniform vec3 uG1, uG2; uniform vec4 uTrack; uniform float uRoll, uSea, uUnit; uniform sampler2D uInk;
 void main(){
   vec3 n = normalize(vN), c = lin(vC.rgb), view = normalize(vec3(uCam.xy, -uCam.z) - vP);
   float gloss = vM.x, glow = vM.y, kind = vC.a; bool flat_ = false;
@@ -140,6 +140,26 @@ void main(){
     vec2 g = vec2(vP.x + uRoll, vP.z) / uUnit; c *= .86 + .16 * noise(g * 5.) + .10 * noise(g * 21.);
   } else if(kind == 13.){                                          /* striped paper on the wall */
     float l = abs(fract(vP.x / uUnit * .8) - .5); c *= mix(1., .90, smoothstep(.24, .26, l)) * (.98 + .04 * noise(vP.xy / uUnit * 12.));
+  } else if(kind == 16.){                                          /* a polished horn: dark at the end that is blown, light where it opens, and streaks all along it */
+    float t = clamp((vO.x + .50) / .86 - vO.y * .10, 0., 1.), a = noise(vec2(vO.x * 6. - vO.y * 5., (vO.z * 1.4 + vO.y - vO.x * .45) * 30.)), b = noise(vec2(vO.x * 21. - vO.y * 17., (vO.z * 1.4 + vO.y - vO.x * .45) * 74.));
+    c = mix(lin(vec3(.17, .10, .06)), lin(vec3(.63, .39, .18)), smoothstep(.06, .34, t + (a - .5) * .20)); c = mix(c, lin(vec3(.93, .80, .57)), smoothstep(.36, .98, t + (a - .5) * .34)); c *= .74 + .34 * a + .18 * b;
+  } else if(kind == 17.){                                          /* matzah baked by hand: pale, toasted in patches, burnt where it bubbled up, and rows of little holes across it */
+    vec2 g = vO.xy + vM.z; float up = -vO.z, a = noise(g * 2.3), b = noise(g * 6.1 + 4.), e = noise(g * 27.), l = length(vO.xy);
+    float toast = smoothstep(.46, .82, a * .62 + b * .42) * .62 + smoothstep(.80, 1.02, l + (b - .5) * .30) * .60 + smoothstep(.055, .110, up) * .45;
+    c = mix(c, lin(vec3(.80, .55, .28)), clamp(toast, 0., .88)); c = mix(c, lin(vec3(.36, .20, .10)), smoothstep(.095, .165, up + (b - .5) * .075) * (.55 + .45 * e));
+    vec2 q = vec2(vO.x * 17., vO.y * 7.5 + sin(vO.x * 2.6 + vM.z) * .35); q.x += mod(floor(q.y), 2.) * .5; vec2 f = (fract(q) - .5) * vec2(1., 2.27);
+    c *= (.90 + .16 * e) * mix(1., .48, smoothstep(.21, .11, length(f)) * smoothstep(.95, .88, l));
+  } else if(kind == 18.){                                          /* parchment, with the beginning of Megillas Esther on it (tools/writing.mjs), in three columns */
+    c *= .93 + .10 * noise(vO.xy * 9.) + .05 * noise(vO.xy * 41.); vec2 q = vec2((vO.x + .32) / .81, (vO.y + .680) / .6075);
+    c = mix(c, lin(vec3(.15, .10, .07)), step(0., q.x) * step(q.x, 1.) * step(0., q.y) * step(q.y, 1.) * texture(uInk, vec2(q.x, q.y * .75)).r * .95);
+  } else if(kind == 19.){                                          /* the luchos: blue stone, and what is cut into the front of it. vM.z: the right one or the left one */
+    c *= .78 + .30 * noise(vO.xy * 3.1 + vM.z * 9.) + .22 * noise(vO.xy * 8. + 3.);
+    vec2 w = vO.xy * 1.16 + .5, q = vec2(vM.z > .5 ? 0. : .25, .75) + clamp(w, .012, .988) * .25; float mine = step(vO.z, -.44) * step(max(abs(w.x - .5), abs(w.y - .5)), .488);
+    float cut = texture(uInk, q).r * mine, over = texture(uInk, q - vec2(.0022, .0022)).r * mine; c *= 1. - .55 * clamp(over - cut, 0., 1.); c = mix(c, lin(vec3(1., .95, .78)), cut); gloss *= 1. - cut * .6;
+  } else if(kind == 20.){                                          /* brick: how many across and up, and no two quite alike */
+    vec2 g = vec2(abs(n.x) > .7 ? vO.z : vO.x, vO.y) * vM.zw; g.x += mod(floor(g.y), 2.) * .5; vec2 f = fract(g), w = clamp(fwidth(g) * 1.3, .0, .5); float h = hash(floor(g) + 3.);
+    float line = max(1. - smoothstep(.0, .06 + w.x, min(f.x, 1. - f.x)), 1. - smoothstep(.0, .12 + w.y, min(f.y, 1. - f.y))); float near = 1. - smoothstep(.35, .9, max(w.x, w.y));
+    c *= mix(1., .80 + .36 * h, near); c = mix(c, c * .5 + lin(vec3(.80, .74, .66)) * .42, line * .62 * near); c *= .94 + .10 * noise(vP.xy / uUnit * 2.);
   } else if(kind == 8.){
     c *= .955 + .06 * noise(vP.xy / uUnit * 3.) + .03 * noise(vP.xy / uUnit * 19.);
   }
@@ -154,6 +174,14 @@ void main(){
   L += uSunC * pow(max(dot(n, h), 0.), mix(10., 130., gloss)) * gloss * 1.1 * sh;
   L += vec3(1.) * smoothstep(.925, .965, dot(r, vec3(.612, -.408, -.677))) * smoothstep(.55, .95, gloss) * .20;      /* and a window on the other side of the room */
   L += c * uSkyC * rim * .35;
+  if(kind == 15.){                                                  /* polished silver or gold: the sky in it, the edge of the land, and the ground */
+    float y = r.y + sin(r.x * 4.) * .05;
+    vec3 up = mix(vec3(.50, .60, .74), vec3(1.25, 1.22, 1.15), smoothstep(.05, -.80, y)), low = mix(vec3(.10, .10, .12), vec3(.62, .56, .44), smoothstep(.05, .85, y));
+    vec3 env = mix(up, low, smoothstep(-.05, .10, y)) + vec3(1.5) * smoothstep(.90, .97, dot(r, vec3(.612, -.408, -.677))) + uSunC * pow(max(dot(n, h), 0.), 90.) * 1.6 * sh;
+    float s = atan(r.x, -r.z), flat1 = 1. - smoothstep(.25, .75, abs(r.y));                                  /* and the room beside it: a dark strip and a bright one, as on anything round and polished */
+    env *= 1. - .46 * flat1 * smoothstep(.30, .55, s) * smoothstep(1.55, 1.15, s); env += vec3(.62, .62, .58) * flat1 * smoothstep(-1.75, -1.45, s) * smoothstep(-.55, -.85, s);
+    L = mix(c, vec3(1.), rim * .35) * env * (.62 + .38 * sh) + c * amb * .22;
+  }
   L = mix(L, c * 1.6, glow);
   float fog = 1. - exp(-max(vP.z - uFogAt.y, 0.) * uFogAt.x);
   o = vec4(show(mix(L, lin(uFog.rgb), fog * uFog.a)), 1.);
@@ -224,7 +252,8 @@ void main(){
 const FACE_F = LOOK + LIGHT + PARTS + `
 out vec4 o;
 uniform sampler2D uUnder, uPaint, uOver, uMud;
-uniform vec3 uCol; uniform vec2 uLean, uGaze; uniform float uLid, uShut, uA, uMuddy, uPlain, uPxU, uThick, uWarm, uRim, uFree; uniform sampler2D uBare; uniform vec2 uPale;      /* how pale the letter is just now, and how pale its kometz: tell.js */
+uniform vec3 uCol; uniform vec2 uLean, uGaze; uniform float uLid, uShut, uA, uMuddy, uPlain, uPxU, uThick, uWarm, uRim, uFree; uniform sampler2D uBare; uniform vec2 uPale;      /* how pale the letter is just now, and how pale its nekudah: tell.js */
+uniform float uNek;      /* it has a nekudah, and that is a deeper colour than the letter */
 vec3 L3; float sh;
 vec3 lit(vec3 c, vec3 n, float gloss){
   float d = max(dot(n, L3) * .85 + .15, 0.);
@@ -292,7 +321,7 @@ void main(){
     float r0 = 1. - smoothstep(-uRim, -uRim * .35, d);
     over(acc, lit(vec3(.96, .95, .92), normalize(vec3(-g * r0 * 1.1, 1.)), .25), smoothstep(-uRim - uPxU, -uRim + uPxU, d) * step(.1, uRim));
     if(uDress > .01) base = mix(base, lin(texture(uPaint, tc(u)).rgb), uDress);
-    if(uPale.x + uPale.y > .004) base = mix(base, vec3(.80, .77, .70), .88 * (texture(uBare, tc(u)).r > d - .4 ? uPale.x : uPale.y));
+    if(uNek > .5){ bool letter = texture(uBare, tc(u)).r > d - .4; if(!letter) base *= .23; if(uPale.x + uPale.y > .004) base = mix(base, vec3(.80, .77, .70), letter ? .88 * uPale.x : .70 * uPale.y); /* a nekudah is small: as pale as the letter it would be gone */ }
     float puff = 1. - smoothstep(0., 7.5, d);
     vec3 n = normalize(vec3(-g * puff * puff * 1.55, 1.));
     float cell = 0.; vec2 dip = vec2(0.);
@@ -472,7 +501,7 @@ export const shape = {
 
 /* ---------- how far to the edge ---------- */
 
-const ALL = [-30, 0, 130, 140], DOTS = 2;      /* the part of friend()'s picture a square covers, and dots to a unit */
+const ALL = [-30, -8, 130, 140], DOTS = 2;      /* the part of friend()'s picture a square covers, and dots to a unit. A little above it too: a yud that has hopped up for its nekudah has its eyes there */
 function distance(cv){
   const w = cv.width, h = cv.height, a = cv.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, w, h).data, INF = 1e9, m = Math.max(w, h);
   const f = new Float64Array(m), v = new Int32Array(m), z = new Float64Array(m + 1), out = new Float64Array(w * h), inn = new Float64Array(w * h);
@@ -511,21 +540,19 @@ export function people(gl, program){
   const none = colour(Object.assign(document.createElement("canvas"), { width: 1, height: 1 }));
 
   const glyphs = new Map();
-  function glyph(ch){
-    if(!glyphs.has(ch)){
-      const [c, g] = paper(DOTS); g.font = font(); g.textAlign = "center"; g.fillText(ch, 50, lineOf(ch));
-      glyphs.set(ch, field(c));
-    }
-    return glyphs.get(ch);
+  function glyph(ch, big = false){                   /* big: its nekudah as it is on something small */
+    const key = big ? ch + "+" : ch; if(!glyphs.has(key)){ const [c, g] = paper(DOTS); ink(g, ch, true, 0, big); glyphs.set(key, field(c)); }
+    return glyphs.get(key);
   }
-  /* the same letter in the same place, with its kometz left out: what is there and not here is the kometz */
+  /* the same letter in the same place, with its nekudah left out: what is there and not here is the nekudah */
   function without(ch){
-    const key = ch + "-"; if(!glyphs.has(key)){ const [c, g] = paper(DOTS); g.font = font(); g.textAlign = "center"; g.fillText(bare(ch), 50, lineOf(ch)); glyphs.set(key, field(c)); }
+    const key = ch + "-"; if(!glyphs.has(key)){ const [c, g] = paper(DOTS); ink(g, ch, false); glyphs.set(key, field(c)); }
     return glyphs.get(key);
   }
   /* a drawing, once the browser has read it. Until then there is nothing to show */
   const drawings = new Map();
-  function drawing(id, svg, box = "-30 0 160 140"){
+  const HIGH = ALL[3] - ALL[1];
+  function drawing(id, svg, top = 0){      /* top: how much further up its picture begins */
     let d = drawings.get(id);
     if(!d){
       drawings.set(id, d = {});
@@ -535,7 +562,17 @@ export function people(gl, program){
         const [c, g] = paper(3); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(im, 0, 0, c.width, c.height); d.pic = colour(c);
         const [e, h] = paper(DOTS); h.setTransform(1, 0, 0, 1, 0, 0); h.drawImage(im, 0, 0, e.width, e.height); d.dist = field(e);
       };
-      im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="480" height="420" viewBox="${box}">${svg}</svg>`);
+      im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="480" height="${3 * HIGH}" viewBox="${ALL[0]} ${ALL[1] + top} ${ALL[2] - ALL[0]} ${HIGH}">${svg}</svg>`);
+    }
+    return d;
+  }
+  /* a photograph of one of the solid things (things.js), for where they can't stand themselves: in the sea */
+  function photo(src){
+    let d = drawings.get(src);
+    if(!d){
+      drawings.set(src, d = {}); const im = new Image();
+      im.onload = () => { if(!gl.isContextLost()) for(const [k, name, make] of [[3, "pic", colour], [DOTS, "dist", field]]){ const [c, g] = paper(k); g.drawImage(im, 0, 24, 100, 100); d[name] = make(c); } };
+      im.src = src;
     }
     return d;
   }
@@ -553,8 +590,8 @@ export function people(gl, program){
   /* what friend() in art.js was asked for, read back off the picture itself */
   function read(svg, text){
     const h = /hsl\((\d+)/.exec(text.getAttribute("fill") || ""), eye = svg.querySelectorAll(".eyes circle"), whites = [...eye].filter(c => +c.getAttribute("r") > 11), xs = whites.map(c => +c.getAttribute("cx"));
-    const parts = svg.querySelectorAll(".suit"), ch = text.textContent, m = {
-      ch, glyph: glyph(ch), col: hsl(h ? +h[1] : 28, .78, .50), eye: xs.length ? (xs[0] + xs[1]) / 2 : 50, eyeY: whites.length ? +whites[0].getAttribute("cy") : 40, legless: !svg.querySelector(".feet"), beat: Math.random() * 4.6, dress: 0, shut: +svg.classList.contains("asleep"), gaze: [0, 0],
+    const parts = svg.querySelectorAll(".suit"), ch = svg.dataset.ch || text.textContent, m = {
+      ch, glyph: glyph(ch), col: hsl(h ? +h[1] : 28, .78, .50 * deep(h ? +h[1] : 28)), eye: xs.length ? (xs[0] + xs[1]) / 2 : 50, eyeY: whites.length ? +whites[0].getAttribute("cy") : 40, legless: !svg.querySelector(".feet"), beat: Math.random() * 4.6, dress: 0, shut: +svg.classList.contains("asleep"), gaze: [0, 0],
       faced: svg.classList.contains("faced"), barefoot: svg.classList.contains("barefoot") };
     if(parts.length === 2){
       const [paint, ...rest] = parts[1].children;
@@ -575,7 +612,7 @@ export function people(gl, program){
     let gaze = o.gaze;
     if(!gaze && touched && touched.left > 0){ const dx = touched.x - r.cx, dy = touched.y - r.y - r.h * .3, l = Math.max(60, Math.hypot(dx, dy)); gaze = [dx / l, dy / l]; }
     const says = svg.dataset.lit, pale = memo.pale || (memo.pale = [0, 0]), to = says === "mark" ? [1, 0] : says === "letter" ? [0, 1] : [0, 0]; for(const i of [0, 1]) pale[i] = move ? clamp(pale[i] + Math.sign(to[i] - pale[i]) * Math.min(Math.abs(to[i] - pale[i]), dt * 9), 0, 1) : to[i];
-    if(says && !memo.bare && memo.ch !== bare(memo.ch)) memo.bare = without(memo.ch);
+    if(!memo.bare && memo.ch !== bare(memo.ch)) memo.bare = without(memo.ch);
     const g = memo.gaze; gaze = gaze || [Math.sin(t * .4 + memo.beat) * .25, 0]; const q = dt ? Math.min(1, dt * 9) : 1; g[0] += (gaze[0] - g[0]) * q; g[1] += (gaze[1] - g[1]) * q;
     const b = (t + memo.beat) % 4.6;
     return { ...memo, X, Y, kx, ky, z, a: o.a == null ? 1 : o.a, lid: b < .16 && !calm ? Math.sin(b / .16 * 3.14) : 0, gaze: g, mud: o.mud, muddy: o.fade == null ? 1 : o.fade, eyes: 1 - (memo.faced && memo.dress > .5 ? 1 : 0),
@@ -591,7 +628,7 @@ export function people(gl, program){
     q("uEyes", f.eyes); q("uEyeX", f.eye); q("uEyeY", f.eyeY || 40); q("uDress", dress);
     tex(1, f.glyph); tex(2, u); tex(3, o);
     if(!casting){
-      tex(9, f.bare); q("uPale", ...(f.bare ? f.pale : [0, 0]));
+      tex(9, f.bare); q("uNek", f.bare ? 1 : 0); q("uPale", ...(f.bare ? f.pale : [0, 0]));
       tex(4, u && f.under.pic); tex(5, paint); tex(6, o && f.over.pic); tex(7, f.mud);
       const c = f.col.map(v => Math.pow(v, 2.2)), cxw = f.X + 50 * f.kx, cyw = f.Y + 80 * f.ky, z = see.F + f.z;
       q("uCol", ...c); q("uGaze", ...f.gaze); q("uLid", f.lid); q("uShut", f.shut); q("uA", f.a); q("uMuddy", f.mud ? f.muddy : 0); q("uPlain", f.plain ? 1 : 0); q("uWarm", f.warm); q("uThick", f.thick); q("uFree", f.free || 0); q("uRim", f.rim == null ? 3.5 : f.rim);
@@ -603,7 +640,7 @@ export function people(gl, program){
   }
 
   const ready = p => { for(const n in UNITS) p.u[n] && gl.uniform1i(p.u[n], UNITS[n]); };
-  return { P, none, texture, tex, glyph, drawing, emoji, pose, pictured, draw, ready };
+  return { P, none, texture, tex, glyph, drawing, photo, emoji, pose, pictured, draw, ready };
 }
 
 /* ---------- the stage ---------- */
@@ -671,6 +708,7 @@ async function begin(){
   /* one more of these, there. The colour is what is painted on it; see SOLID_F for the kinds */
   function put(m, at, col, { kind = 0, gloss = .12, glow = 0, a = 0, b = 1, cast = true } = {}){
     if(m.used * EACH === m.list.length){ const l = new Float32Array(m.list.length * 2); l.set(m.list); m.list = l; }
+    if(kind > 17 && !written) write();
     const o = m.used++ * EACH, l = m.list;
     for(let i = 0; i < 12; i++) l[o + i] = at[i]; l[o + 3] += st.dx;
     l[o + 12] = col[0]; l[o + 13] = col[1]; l[o + 14] = col[2]; l[o + 15] = kind; l[o + 16] = gloss; l[o + 17] = glow; l[o + 18] = a; l[o + 19] = b;
@@ -707,7 +745,11 @@ async function begin(){
     touch(x, y, z, r, a = .5, deep = .55){ if(a > .02) puffs.push([x + st.dx, y, z, r, .05, .07, .13, a, 4, deep, 0, 0]); },
     /* a letter painted on something: no eyes, no feet. x, y is its middle; size is its height in letter units */
     stamp(ch, x, y, z, unit, col, thick = 4){
-      faces.push({ glyph: glyph(ch), X: x - 50 * unit, Y: y - (lineOf(ch) - 32) * unit, kx: unit, ky: unit, z, a: 1, col, eyes: 0, feet: false, dress: 0, shut: 0, lid: 0, gaze: [0, 0], eye: 50, warm: 1, thick, rim: 0, flat: true });
+      faces.push({ glyph: glyph(ch), X: x - 50 * unit, Y: y - middle(ch) * unit, kx: unit, ky: unit, z, a: 1, col, eyes: 0, feet: false, dress: 0, shut: 0, lid: 0, gaze: [0, 0], eye: 50, warm: 1, thick, rim: 0, flat: true });
+    },
+    /* one with its nekudah on a board: x, y is the middle of the board, kx and ky a unit of it, and `p` how it sits there (sits() in art.js) */
+    board(ch, x, y, z, kx, ky, p, col, thick = 4){
+      faces.push({ glyph: glyph(ch, true), X: x + p.x * kx, Y: y + p.y * ky, kx: kx * p.u, ky: ky * p.u, z, a: 1, col, eyes: 0, feet: false, dress: 0, shut: 0, lid: 0, gaze: [0, 0], eye: 50, warm: 1, thick, rim: 0, flat: true });
     },
     /* a letter of the game's name: fat, with a white edge. x is its middle and y what it stands on; no eyes, no feet, and it never turns */
     letter(ch, x, y, z, ux, uy, col, thick = 20){
@@ -745,8 +787,15 @@ async function begin(){
     u.uShade && gl.uniformMatrix4fv(u.uShade, false, shade); u.uShadow && gl.uniform1i(u.uShadow, 0);
     return f;
   }
+  /* the real words on the megillah and on the luchos (tools/writing.mjs), fetched the first time there is something to write on */
+  const ink = texture(() => { gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(T, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(1)); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR); }); let written = false;
+  function write(){
+    written = true; const im = new Image(), sharp = gl.getExtension("EXT_texture_filter_anisotropic");
+    im.onload = () => { if(gl.isContextLost()) return; gl.activeTexture(gl.TEXTURE7); gl.bindTexture(T, ink); gl.texImage2D(T, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, im); gl.generateMipmap(T); gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); if(sharp) gl.texParameterf(T, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 4); };
+    im.src = "art/writing.webp";
+  }
   function solids(p, casting){
-    const f = use(p); f("uCast", casting ? 1 : 0);
+    const f = use(p); f("uCast", casting ? 1 : 0); if(p.u.uInk){ tex(6, ink); gl.uniform1i(p.u.uInk, 6); }
     const g = st.ground; f("uG1", ...g.a); f("uG2", ...g.b); f("uTrack", ...g.track); f("uRoll", g.roll); f("uSea", g.sea);
     for(const m of meshes.values()) if(m.used && !(casting && m.still)){ gl.bindVertexArray(m.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, m.n, m.used); }
   }
@@ -765,7 +814,7 @@ async function begin(){
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.DEPTH_BUFFER_BIT);
     tex(0, shadow);
     gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(quad);
-    { const f = use(P.back); f("uS1", ...st.sky[0]); f("uS2", ...st.sky[1]); f("uS3", ...st.sky[2]); f("uOrb", ...st.orb); f("uOrbC", ...st.orbC); f("uStars", st.stars); f("uRoom", st.room); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    { const f = use(P.back); f("uS1", ...st.sky[0]); f("uS2", ...st.sky[1]); f("uS3", ...st.sky[2]); f("uOrb", ...st.orb); f("uOrbC", ...st.orbC); f("uStars", st.stars); f("uRoom", st.room); if(st.skyline) f("uCam", st.cx, st.skyline, st.F); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
     gl.enable(gl.DEPTH_TEST);
     solids(P.solid, false);
 
@@ -785,7 +834,8 @@ async function begin(){
   function frame(dt){
     if(lost || !host || !size()) return;
     const r = host.getBoundingClientRect(); box = { left: r.left + host.clientLeft, top: r.top + host.clientTop };
-    st.dt = dt; t += dt; st.room = 0; st.stars = 0; st.t = t; touched.left -= dt;
+    st.dt = dt; t += dt; st.room = 0; st.stars = 0; st.skyline = 0;      /* where the sky ends, when it is not at the height of his eyes */
+    st.t = t; touched.left -= dt;
     for(const m of meshes.values()){ m.used = 0; m.still = 0; } faces = []; puffs = [];
     st.dx = 0; scene.frame(st, dt); render();
   }

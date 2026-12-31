@@ -1,6 +1,7 @@
 /* Mum's voice. Every word the child hears is a real recording — nothing synthetic. */
 import { CLIPS, pick as pickOne } from "./clips.js";
-import { idOf, wordOf } from "./letters.js";
+import { SOUNDS_AS, ALEF_BEIS, idOf, wordOf, nekOf, withNek, takes } from "./letters.js";
+import { PARTS } from "./parts.js";
 
 import { context, tapped } from "./sfx.js";
 
@@ -83,7 +84,7 @@ export const talking = () => busy || !!playing;
 /* May what he touches be answered at once? Yes if she is quiet, or only at "Where is the...".
    Never in the middle of a name; but once the name is out, its sound gives way if he has
    already gone on to another one, the same as behind the doors. */
-export const mayStop = () => !talking() || (playing ? /^(prompt-(can|where)|kometz-)/.test(playing.name) : /^letter-/.test(ended.name));
+export const mayStop = () => !talking() || (playing ? /^prompt-(can|where)/.test(playing.name) || /^kometz-/.test(playing.name) && !playing.name.endsWith(LATE) && playing.at() * 1000 >= enough(playing.name) : /^letter-/.test(ended.name));
 
 /* Stop talking, at once. A child's finger always wins over a recording that is
    still playing: nothing he touches should sit there doing nothing because she
@@ -118,18 +119,20 @@ function about(name){
   facts.set(name, f); return f;
 }
 
-export function play(name){
+const LATE = "#read";      /* on the end of a name: only the reading, from inside "Kometz Beis, bo" */
+export function play(asked){
   return new Promise(res => {
     stopClip();
     if(document.hidden) return res();            /* never from a hidden tab */
+    const name = asked.replace(LATE, ""), skip = asked === name ? 0 : Math.max(0, PARTS[name.replace("kometz-", "")][1] - .06);
     let t = 0, over = false, halt = () => {};
-    const me = { name, at: () => 0, stop(){ if(over) return; over = true; clearTimeout(t); halt(); if(playing === me) playing = null; res(); }, end(){ if(!over) ended = { name, at: performance.now() }; me.stop(); } };
+    const me = { name: asked, at: () => 0, stop(){ if(over) return; over = true; clearTimeout(t); halt(); if(playing === me) playing = null; res(); }, end(){ if(!over) ended = { name: asked, at: performance.now() }; me.stop(); } };
     playing = me;
 
     const c = context(), buf = decoded.get(name);
     const go = () => {
       const src = c.createBufferSource(), g = c.createGain();
-      const { from, to, gain } = about(name);
+      const { from: first, to, gain } = about(name), from = Math.max(first, skip);
       src.buffer = buf; g.gain.value = gain; src.connect(g); g.connect(c.destination);
       src.onended = me.end;
       /* a few milliseconds of fade, or being cut short makes a click */
@@ -149,7 +152,7 @@ export function play(name){
     const a = clip(name);
     a.onended = me.end;
     halt = () => { a.onended = null; try { a.pause(); a.currentTime = 0; } catch {} };
-    try { a.currentTime = 0; } catch {}
+    try { a.currentTime = skip; } catch {}
     me.at = () => a.currentTime;
     const p = a.play();
     if(p && p.catch) p.catch(me.stop);
@@ -168,7 +171,7 @@ export async function say(...names){
   busy = true;
   const mine = ++turn;
   try {
-    const lines = names.filter(Boolean);
+    const lines = names.filter(Boolean); ready(...lines.filter(x => typeof x === "string").map(x => x.replace(LATE, "")));      /* all of it, from the start: when it is the second one's turn it is there */
     /* straight after something else she said, she takes the same breath as between two
        lines. Not when he has just touched something: that is answered at once */
     const since = performance.now() - ended.at, rest = ended.name ? breath(ended.name, lines.find(x => typeof x === "string") || "") - since : 0;
@@ -190,7 +193,7 @@ let ended = { name: "", at: 0 }, finger = 0;       /* the last line she got to t
 document.addEventListener("pointerdown", () => { finger = performance.now(); }, { capture: true, passive: true });
 /* The quiet between two of her lines, on top of the tenth of a second or so left on the
    clips themselves. A name and its sound belong together; a new thought gets longer. */
-const breath = (a, b) => /^prompt-(can|where)/.test(a) ? 110 : /^word-/.test(a) && /^english-/.test(b) ? 260 : /^cheer-/.test(a) || /^cheer-/.test(b) ? 300 : 230;
+const breath = (a, b) => /^prompt-(can|where)/.test(a) || /^nekudah-/.test(a) && /^letter-/.test(b) ? 110 : /^word-/.test(a) && /^english-/.test(b) ? 260 : /^cheer-/.test(a) || /^cheer-/.test(b) ? 300 : 230;
 
 /* She asks for a letter: by its name, or once he is learning its sound, by its name and
    then its sound. Never the bare sound: "Where is the... ah?" is not what an A is called.
@@ -201,9 +204,18 @@ const breath = (a, b) => /^prompt-(can|where)/.test(a) ? 110 : /^word-/.test(a) 
    letter he needs to see comes into view, so he sees it and hears it together. Resolves
    true if she got to the end. */
 const ENOUGH = 600;          /* near the end of the name. A tap before that was on its way before he heard it */
+/* The same for each recording, in milliseconds. "Kometz Beis, bo" begins with a word that is the same
+   for all of them, and so do "Final Mem" and "Final Nun": 600 there was before he could know which. */
+export function enough(name = ""){
+  const id = name.replace(/^\w+?-/, "");
+  if(/^kometz-/.test(name) && PARTS[id]) return Math.min(PARTS[id][0] * 1000 + ENOUGH, PARTS[id][1] * 1000);
+  return /^letter-final-/.test(name) ? 850 : ENOUGH;
+}
 export function question(c, sound, heard, named = () => {}){
   let mine = 0;
-  const line = say(ask(), named, () => setTimeout(() => { if(turn === mine && !document.hidden) heard(); }, ENOUGH), ...called(c, sound));
+  const lines = called(c, sound), knows = ms => () => setTimeout(() => { if(turn === mine && !document.hidden) heard(); }, ms);
+  /* "Patach Beis, ba": after the nekudah and the letter's name he can know which one */
+  const line = lines.length === 3 ? say(ask(), named, lines[0], knows(ENOUGH), lines[1], lines[2]) : say(ask(), named, knows(c.length > 1 && sound === ONLY ? 350 : enough(lines[0] || "")), ...lines);
   mine = turn;
   return line;
 }
@@ -214,7 +226,7 @@ export function blurt(name){ if(name){ turn++; busy = false; play(name); } }
 /* A letter he touches while nothing is being asked says who it is, but never on top of her:
    drummed on, they used to cut each other off and he heard "b", "d", "b" and no names.
    False if she was talking; then it only wobbles. */
-export function label(c){ if(!free()) return false; blurt(letterClip(c)); return true; }
+export function label(c){ if(!free()) return false; blurt(nameClip(c)); return true; }
 
 /* She has something to say next. Until she does, what he touches makes no more words: a boy
    who never stopped tapping kept her saying names, and the next question never came. */
@@ -222,8 +234,9 @@ let kept = 0;
 export const keep = (ms = 500) => { kept = performance.now() + ms; };
 const free = () => !talking() && performance.now() >= kept;
 
-/* Waits for her to finish, but not for ever. */
-export async function done(ms = 2500){ for(const t = performance.now(); talking() && performance.now() - t < ms;){ keep(200); await wait(60); } }
+/* Waits for her to finish, but not for ever. The sentence she is in she may always finish: a whole question takes more
+   than four seconds, and when he turned the tablet round it was asked again on top of its own last syllable */
+export async function done(ms = 2500){ const t = performance.now(), mine = turn; while(talking() && performance.now() - t < (turn === mine ? 9000 : ms)){ keep(200); await wait(60); } }
 /* Says it as soon as she has finished what she is saying, if he is still here. */
 export async function next(here, ...names){ await done(); return here() && say(...names); }
 
@@ -242,15 +255,31 @@ export function makeLine(){
 export const letterClip = c => has("letter-" + idOf(c));
 /* "Kometz Beis, bo": the nekudah, the letter, and the two together. Never a bare sound. */
 export const kometzClip = c => has("kometz-" + idOf(c));
+/* The other nekudos are put together out of three of hers: "Patach" ... "Beis" ... "ba". */
+export const nekClip = id => has("nekudah-" + id);
+/* A reading alone, "ba". For a kometz that is the end of the long recording: play() begins there. A nekudah that sounds the same as another one is read with that one's. */
+export const readClip = c => { const id = nekOf(c); return id === "kometz" ? PARTS[idOf(c)] && kometzClip(c) && kometzClip(c) + LATE : has((SOUNDS_AS[id] || id) + "-" + idOf(c)); };
+/* the whole of it, or nothing at all if any of it is missing */
+export const spoken = c => { const id = nekOf(c); if(id === "kometz") return [kometzClip(c)].filter(Boolean); const all = [nekClip(id), letterClip(c), readClip(c)]; return all.every(Boolean) ? all : []; };
+/* May this nekudah be taught? Only once every reading of it is recorded, and its name */
+export const readable = id => ALEF_BEIS.every(l => !takes(l.ch, id) || spoken(withNek(l.ch, id)).length > 0);
+/* what a thing says when he only touches it: its name, or how it reads if it has a nekudah */
+export const nameClip = c => c.length > 1 ? readClip(c) : letterClip(c);
 export const wordClip   = c => { const w = wordOf(c); return w && has("word-" + w[0]); };
 /* and what it means, for a child who doesn't know the word */
 export const englishClip = c => { const w = wordOf(c); return w && has("english-" + w[0]); };
 export const recorded = c => !!letterClip(c);
 
-/* What is heard for a letter: its name, or its name with a kometz once that is being learned */
-export const called = (c, kometz) => [kometz && kometzClip(c) || letterClip(c)];
+/* "Now you say it!" Null until she has recorded it, and then nobody is asked to */
+export const yoursClip = () => has("prompt-yousayit");
+/* What is heard for a letter: its name, or its name with a kometz once that is being learned. For one with a nekudah it is
+   the whole of it ("Patach Beis, ba"), or with ONLY just how it reads ("ba") */
+export const ONLY = "only";
+export const called = (c, kometz) => c.length > 1 ? kometz === ONLY ? [readClip(c)] : spoken(c) : [kometz && kometzClip(c) || letterClip(c)];
+/* These letters and readings are coming: whatever may be said of them, in memory before it is wanted */
+export const readyFor = cs => ready(...cs.filter(Boolean).flatMap(c => [...called(c, c.length > 1), nameClip(c)]).map(n => n && n.replace(LATE, "")));
 /* its word, and the English after it while the letter is still new */
-export const wordLines = (c, english) => { const w = wordClip(c); return w ? [w, english && englishClip(c)].filter(Boolean) : []; };
+export const wordLines = (c, english) => { const w = c.length < 2 && wordClip(c); return w ? [w, english && englishClip(c)].filter(Boolean) : []; };
 
 /* Found, in every game: what it is called, then its word, and then how well that went.
    `onName` and `onWord` are for the eyes: the letter hops as she names it, and its picture
@@ -258,7 +287,7 @@ export const wordLines = (c, english) => { const w = wordClip(c); return w ? [w,
    comes straight after the name, in place of the word. */
 export const found = (c, kometz, cheer, words, onName = () => {}, onWord = () => {}, onRead = null) => {
   const read = onRead && kometzClip(c);
-  return say(onName, ...called(c, kometz), ...(read ? [onRead, read] : words ? [onWord, ...words] : []), cheer);
+  return say(onName, ...called(c, c.length > 1 || kometz), ...(read ? [onRead, read] : words ? [onWord, ...words] : []), cheer);
 };
 
 /* Sound tied to the finger.
@@ -281,13 +310,14 @@ export function dragVoice(name, perPx = 170, minGap = 420){
   };
 }
 
-export function warm(set){
+export function warm(set, neks = []){
   /* Everything she has actually recorded, from the generated manifest, rather
      than a list written out by hand here — that list went stale the moment a
      new clip was added, and the failure was silent. */
   const names = [].concat(CLIPS.react, CLIPS.cheer, CLIPS.retry, CLIPS.prompt,
                           []);
-  for(const c of set) names.push(letterClip(c), kometzClip(c), wordClip(c), englishClip(c));
+  for(const c of set) names.push(letterClip(c), kometzClip(c), wordClip(c), englishClip(c), ...neks.filter(id => id !== "kometz" && takes(c, id)).map(id => readClip(withNek(c, id))));
+  for(const id of ["kometz", ...neks]) names.push(nekClip(id));
   for(const n of names){ if(!n) continue; decode(n); clip(n); }
 }
 
@@ -315,6 +345,7 @@ const CAREFUL = ["cheer-11", "cheer-12"];
    gets to know the letter and finding it is the fun of it. Said every time it stops meaning
    anything, and it held up the game: his letter, its word and the sparkle are there whatever
    she says. `how` is from ask.js:
+     "now"      with this one he knows the letter: always, and it tells him so
      "hard"     he missed this one last time and knows it now: always
      "up"       he has just gone up a step with it: always
      "waited"   he listened first: now and then, and it may be for looking carefully
@@ -328,7 +359,8 @@ export const OFTEN = [[1, 2], [2, 4], [4, 6]];      /* one in how many: new or h
 export function cheer(allowPerson, how = "", need = 1){
   if(how === "helped") return null;
   const [least, most] = OFTEN[need];
-  if(how !== "hard" && how !== "up" && ++quiet < Math.min(gap, most)) return null;
+  if(how === "now" && has("grow-now")){ quiet = 0; return "grow-now"; }
+  if(how !== "hard" && how !== "up" && how !== "now" && ++quiet < Math.min(gap, most)) return null;
   quiet = 0; gap = least + Math.floor(Math.random() * (most - least + 1));
   const effort = CLIPS.cheer.filter(n => EFFORT.includes(n)), careful = CLIPS.cheer.filter(n => CAREFUL.includes(n));
   if(how === "hard" && effort.length && Math.random() < 0.6) return fromBag("effort", effort);

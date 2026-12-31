@@ -19,7 +19,7 @@
   --accent:#dd5347; --accent-deep:#bf4036; --good:#4f9d4b; --calm:#3d7fa8;
   --wood:#c08b4e; --wood-deep:#a9763d; --inside:#5b3f26; --crayon:#e0794a;
   --font-letter:"Baloo 2","Arial Hebrew",ui-rounded,"Trebuchet MS",system-ui,sans-serif;
-  --font-ui:"Nunito",system-ui,-apple-system,sans-serif;
+  --font-ui:"Nunito","Arial Hebrew",system-ui,-apple-system,sans-serif;      /* a letter in a sentence is in the same hand as the ones he plays with */
   color-scheme:light;
 }
 *{box-sizing:border-box}
@@ -31,7 +31,7 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
 .screen{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;
   padding-left:max(14px,env(safe-area-inset-left,0px));
   padding-right:max(14px,env(safe-area-inset-right,0px))}
-.screen[hidden],#panel[hidden],#start[hidden],#suggest[hidden],#hold[hidden]{display:none!important}
+.screen[hidden],#panel[hidden],#start[hidden],#suggest[hidden],#hold[hidden],#rowSay[hidden]{display:none!important}
 
 .topbar{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding-right:44px;
   padding-top:calc(env(safe-area-inset-top,0px) + 8px);padding-bottom:6px;min-height:54px}
@@ -119,7 +119,11 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
   background:var(--card);border:2px solid var(--card-edge);border-bottom-width:5px;
   font-size:clamp(23px,5.6vw,32px);line-height:1.25;animation:land .32s cubic-bezier(.2,1.5,.4,1)}
 .ask.chip svg{display:block;width:1.05em;height:1.25em;margin:auto;color:var(--calm)}
-.bub.fading{color:transparent;transition:color .28s}
+/* a letter with its nekudah on something small fills it: see print() in art.js. A cholam may stand a little outside */
+/* a letter is the same lettering wherever it is written: on the card he holds it against the ones in the windows */
+.sign{overflow:visible;font-family:var(--font-letter);font-weight:800}
+.ask.chip .small{width:1.8em;height:1.8em}.bub .small{position:absolute;inset:0;width:100%;height:100%}.slot .small{width:100%;height:100%}
+.bub.fading{color:transparent;transition:color .28s}.bub svg{transition:opacity .28s}.bub.fading svg{opacity:0}
 /* Drawn in 3D (deep.js): the buttons stay exactly where they are, see-through. */
 .deep3d{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
 .deep .bub{background:none;box-shadow:none;color:transparent;text-shadow:none}
@@ -201,6 +205,7 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
 .letters button{font-family:var(--font-letter);font-weight:800;font-size:18px;padding:7px 0;
   border:2px solid var(--card-edge);background:#fff;color:var(--ink-soft);border-radius:10px;cursor:pointer}
 .letters button[aria-pressed=true]{background:var(--good);border-color:var(--good);color:#fff}
+.letters.neks{grid-template-columns:repeat(auto-fit,minmax(74px,1fr))}.letters.neks button{font:600 12.5px/1.2 var(--font-ui,inherit);padding:4px 2px 7px}.letters.neks span{display:block;height:46px}.letters.neks svg{height:100%;overflow:visible;font-family:var(--font-letter);font-weight:800}.letters.neks button:disabled{opacity:.5}.letters.neks button[aria-pressed=true]:disabled{opacity:1}
 .letters button.coming{border-style:dashed;border-color:var(--good);color:var(--ink)}
 #ladder{list-style:none;margin:10px 0 0;padding:0;border:2px solid var(--card-edge);border-radius:12px;background:#fff}
 #ladder li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;padding:9px 12px}
@@ -235,6 +240,7 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
 #panel .tip p{margin:0;font-size:12.5px;color:var(--ink-soft);line-height:1.5}
 #panel .mini{margin-top:10px;font:inherit;font-weight:700;font-size:13px;color:#fff;
   background:var(--good);border:0;border-radius:999px;padding:8px 16px;cursor:pointer}
+#panel .mini.plain{background:transparent;color:var(--accent-deep);border:2px solid var(--card-edge)}
 #panel .done2{margin-top:22px;width:100%;font:inherit;font-weight:700;font-size:16px;color:#fff;
   background:var(--ink);border:0;border-radius:12px;padding:14px;cursor:pointer}
 
@@ -250,7 +256,8 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
 .fish{position:absolute;left:0;top:0;width:120px;height:80px;pointer-events:none;
   z-index:2;will-change:transform;filter:drop-shadow(0 6px 10px rgba(20,70,100,.22))}
 .fish svg{display:block;transform-origin:50% 50%}
-.bub{z-index:1}
+/* behind a bubble with a letter on it, though, as he is in 3D: a letter is never covered, not for a moment */
+.bub{z-index:3}.bub.plain{z-index:1}
 
 /* ---------------- home ----------------
    Five pictures filling the screen. The names are for whoever is beside him. */
@@ -265,7 +272,7 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
   border:5px solid var(--card);border-radius:28px;box-shadow:0 7px 0 #dccaa4,0 18px 26px rgba(30,60,30,.30);transition:transform .12s}
 .tile:active{transform:translateY(5px);box-shadow:0 2px 0 #dccaa4,0 8px 12px rgba(30,60,30,.30)}
 /* a window on the game, and somebody from it stood in front, out over the edge of the frame */
-.shot{display:block;position:relative;width:100%;aspect-ratio:1;overflow:hidden;border-radius:23px 23px 8px 8px}
+.shot{display:block;position:relative;width:100%;aspect-ratio:1;overflow:hidden;background:#93df72;border-radius:23px 23px 8px 8px}
 .shot img{display:block;width:100%;height:100%;transition:transform .25s;transform:scale(1.04)}
 .shot::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1.5px rgba(40,50,60,.10),inset 0 8px 14px rgba(20,40,60,.20)}
 .who{position:absolute;left:-4%;bottom:14.5%;width:49%;height:auto;pointer-events:none;transform-origin:50% 96%;filter:drop-shadow(3px 5px 5px rgba(20,30,40,.30));animation:hello 9s ease-in-out infinite;transition:translate .16s}
@@ -296,6 +303,16 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
    path each one is (0: his favourite, 1: the next thing, back: the one he has just come from).
    --tx, --ty and --th are the tree at the end: where it stands, and how tall it may get. */
 .tile[hidden],#pal[hidden],#night[hidden]{display:none}
+/* What the calendar has beside the path (year.js). Drawn flat it is a little row of pictures at the top;
+   in 3D each stands on the grass, where the road and the places leave room for it. --x and --y are its middle and its foot */
+#deck{position:absolute;top:calc(env(safe-area-inset-top,0px) + 6px);left:50%;translate:-50% 0;display:flex;gap:10px}
+.deco{width:clamp(36px,5.6dvh,52px);aspect-ratio:1;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.deco img{display:block;width:100%;height:100%;pointer-events:none}.deco.hop img{animation:deco .6s cubic-bezier(.3,1.6,.6,1)}@keyframes deco{40%{transform:translateY(-28%) rotate(-8deg)}70%{transform:rotate(6deg)}}
+#scHome.real #deck{position:static;translate:none}#scHome.real .deco{position:absolute;left:calc(var(--x) - var(--s)/2);bottom:calc(100% - var(--y));width:var(--s)}#scHome.real .deco img{visibility:hidden}
+#scHome[data-places="2"] .deco:nth-child(1){--x:86%;--y:69%;--s:min(24vw,11.5dvh)}#scHome[data-places="2"] .deco:nth-child(2){--x:14%;--y:46.5%;--s:min(20vw,9.4dvh)}#scHome[data-places="2"] .deco:nth-child(3){--x:87%;--y:88%;--s:min(23vw,11dvh)}
+/* with three places the train waits on the right: both of them above it, or his letter would stand in front of one */
+#scHome[data-places="3"] .deco:nth-child(1){--x:87%;--y:61%;--s:min(22vw,10.2dvh)}#scHome[data-places="3"] .deco:nth-child(2){--x:12%;--y:40%;--s:min(18vw,8.4dvh)}#scHome[data-places="3"] .deco:nth-child(3){--x:87%;--y:77%;--s:min(20vw,9.4dvh)}
+#scHome.real.back .deco:nth-child(3),#scHome.real:not([data-places]) .deco{display:none}
 #pal{position:absolute;padding:0;border:0;background:none;cursor:pointer;left:calc(var(--px) - var(--pw)/2);bottom:calc(100% - var(--py));width:var(--pw);height:calc(var(--pw)*1.3)}
 /* the engine in front of him is his to touch as well */
 #pal::after{content:"";position:absolute;right:100%;width:115%;top:25%;bottom:-8%}
@@ -312,14 +329,18 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
   #scHome.real[data-places="2"] .tile[data-slot="0"]{--x:53%;--y:88%}#scHome.real[data-places="2"] .tile[data-slot="1"]{--x:18%;--y:97%}
   #scHome.real[data-places] .tile[data-slot=back]{--w:min(14vw,30dvh);--x:91.5%;--y:66%}
   #scHome.real[data-places="3"] .tile[data-slot="0"]{--x:62%;--y:80%}#scHome.real[data-places="3"] .tile[data-slot="1"]{--x:38%;--y:97%}#scHome.real[data-places="3"] .tile[data-slot="2"]{--x:13%;--y:84%}
-  #scHome[data-places="3"]{--tx:27%;--px:84%}}
+  #scHome[data-places="3"]{--tx:27%;--px:84%}
+  #scHome[data-places="2"] .deco:nth-child(1){--x:77%;--y:62%;--s:min(11vw,23dvh)}#scHome[data-places="2"] .deco:nth-child(2){--x:62%;--y:31%;--s:min(7vw,15dvh)}#scHome[data-places] .deco:nth-child(3){--x:92%;--y:60%;--s:min(10vw,21dvh)}
+  #scHome[data-places="3"] .deco:nth-child(1){--x:79%;--y:53%;--s:min(9.5vw,20dvh)}#scHome[data-places="3"] .deco:nth-child(2){--x:45%;--y:33%;--s:min(7vw,15dvh)}}
 @media (max-aspect-ratio:1/1){#scHome.real[data-places="2"]{--px:57%}}
 @media (min-aspect-ratio:1/1) and (max-aspect-ratio:8/5){#scHome{--tx:38%;--ty:30%;--th:26%;--px:73%;--py:93%;--pw:min(13vw,17dvh)}
   #scHome.real[data-places="2"]>.menu{--w:min(32vw,40dvh)}#scHome.real[data-places="3"]>.menu{--w:min(29vw,35dvh)}
   #scHome.real[data-places="2"] .tile[data-slot="0"]{--x:63%;--y:65%}#scHome.real[data-places="2"] .tile[data-slot="1"]{--x:24%;--y:96%}
   #scHome.real[data-places] .tile[data-slot=back]{--w:min(16vw,20dvh);--x:90.5%;--y:84%}
-  #scHome.real[data-places="3"] .tile[data-slot="0"]{--x:70%;--y:58%}#scHome.real[data-places="3"] .tile[data-slot="1"]{--x:54%;--y:98%}#scHome.real[data-places="3"] .tile[data-slot="2"]{--x:18%;--y:84%}
-  #scHome[data-places="3"]{--tx:42%;--px:86%}}
+  #scHome.real[data-places="3"] .tile[data-slot="0"]{--x:70%;--y:58%}#scHome.real[data-places="3"] .tile[data-slot="1"]{--x:50%;--y:98%}#scHome.real[data-places="3"] .tile[data-slot="2"]{--x:18%;--y:84%}
+  #scHome[data-places="3"]{--tx:42%;--px:86%}
+  #scHome[data-places="2"] .deco:nth-child(1){--x:90%;--y:59%;--s:min(14vw,17dvh)}#scHome[data-places="2"] .deco:nth-child(2){--x:12%;--y:41%;--s:min(11vw,13dvh)}#scHome[data-places] .deco:nth-child(3){--x:91%;--y:35%;--s:min(10vw,12dvh)}
+  #scHome[data-places="3"] .deco:nth-child(1){--x:92.5%;--y:56%;--s:min(12vw,15dvh)}#scHome[data-places="3"] .deco:nth-child(2){--x:12%;--y:39%;--s:min(10.5vw,12.5dvh)}}
 /* the new one is not there until it pops up */
 #scHome.real.riding .tile b{animation:born .3s var(--ride,1.5s) both}@keyframes born{from{opacity:0}}
 /* and as cards, without 3D */
@@ -366,7 +387,7 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
 .friend:not(.dressed) .suit{opacity:0}
 .dressed.faced .eyes,.dressed.barefoot .feet{opacity:0}
 .pic{display:flex;align-items:center;justify-content:center;line-height:1;transform-origin:50% 90%}
-.pic svg{width:1em;height:1em;display:block}
+.pic svg,.pic img{width:1em;height:1em;display:block}
 
 .world{flex:1 1 auto;min-height:0;position:relative;overflow:hidden;border-radius:24px;touch-action:none;
   margin-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
@@ -383,7 +404,8 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
 #train[data-place=snow]{--s1:#bcd9ea;--s2:#f3f9fc;--h1:#dcebf4;--h2:#cbdfeb;--g1:#fbfeff;--g2:#d9e8f1;--t1:#8dbfb1;--t2:#a9d1c5;--f1:#d5e7f1;--f2:#c3dcea}
 #train .stars{inset:0 0 50%;opacity:0;background:radial-gradient(circle,#fff 0 2px,transparent 2.5px) 14px 10px/88px 74px,radial-gradient(circle,#fff6d6 0 3px,transparent 3.5px) 50px 40px/142px 110px}
 #train[data-place=night] .stars{opacity:.9}
-#train .flakes{inset:-120px 0 0;display:none;background:radial-gradient(circle,#fff 0 4px,transparent 4.5px) 10px 20px/92px 120px,radial-gradient(circle,#fff 0 3px,transparent 3.5px) 60px 70px/130px 120px;animation:flakes 5s linear infinite}
+/* it snows in the sky only: a white dot beside a letter is one dot too many */
+#train .flakes{inset:-120px 0 calc(58% + 120px);display:none;background:radial-gradient(circle,#fff 0 4px,transparent 4.5px) 10px 20px/92px 120px,radial-gradient(circle,#fff 0 3px,transparent 3.5px) 60px 70px/130px 120px;animation:flakes 5s linear infinite}
 #train[data-place=snow] .flakes{display:block}
 @keyframes flakes{to{transform:translateY(120px)}}
 #train .sunny{width:92px;height:92px;border-radius:50%;background:var(--sun);right:7%;top:5%;box-shadow:0 0 0 14px color-mix(in srgb,var(--sun) 35%,transparent)}
@@ -427,6 +449,9 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
 .wagon,.engine{position:relative;flex:0 0 auto;display:block}
 .wagon>svg,.engine>svg{display:block;width:100%;overflow:visible;font-family:var(--font-letter);font-weight:800}
 .seat{position:absolute;left:8%;bottom:88%;display:block}
+/* with dots under him he sits higher: behind the rim a sheva would lose one, and be a chirik */
+.seat.high{bottom:92%}
+#train.real .seat.high{bottom:107%}
 .wagon.wanted>svg{filter:drop-shadow(0 0 5px #fff) drop-shadow(0 0 9px #ffe27a)}
 .wheel{transform-box:fill-box;transform-origin:center}
 .rolling .wheel{animation:turn .7s linear infinite}
@@ -458,11 +483,10 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
 .spot.full .twin .friend{opacity:1;animation:none}
 @media (min-aspect-ratio:1/1){.spot .twin{right:auto;left:102%;top:4%}}
 /* "Kometz ... Beis ... bo": what she isn't saying just now is pale (tell.js). The 3D ones do the same in stage.js */
-.friend .bare{fill-opacity:0}
-.friend[data-lit=mark] .bare{fill-opacity:1;fill:#eae4d8}
-.friend[data-lit=letter] .bare{fill-opacity:1}.friend[data-lit=letter] text:not(.bare){fill:#eae4d8}
+.friend[data-lit=mark] .let text{fill:#eae4d8}
+.friend[data-lit=letter] .mark,.friend[data-lit=letter] .mark text{fill:#bfb19a}      /* small: as pale as the letter it would be gone */
 @keyframes popin{from{transform:scale(0) rotate(-40deg)}}
-.world>.bee{left:0;top:0;z-index:5}.bee svg,.bowl svg,.sweet svg,.nek svg{display:block;width:100%;height:auto;overflow:visible}
+.world>.spoon{left:0;top:0;z-index:5;transform-origin:50% 92%}.spoon img{display:block;width:100%;height:auto}.bowl svg,.sweet svg,.nek svg{display:block;width:100%;height:auto;overflow:visible}
 .world>.bowl{z-index:2;right:3%;bottom:1.5%;width:clamp(86px,26vmin,170px)}
 .sweet{position:absolute;left:0;top:0;z-index:4}
 .world>.drip{z-index:3;border-radius:50% 50% 50% 50%/62% 62% 38% 38%;background:#f9ab1c;animation:drip .85s ease-in forwards}
@@ -471,18 +495,18 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
 .pad.lit,.pad.off,.pad.afloat{animation:none;z-index:4}
 #blast:not(.real) .pad.near .friend,#blast:not(.real) .pad.called .friend{filter:drop-shadow(0 0 14px #ffe45c) drop-shadow(0 0 14px #ffe45c)}
 #blast:not(.real)::before{content:"";position:absolute;inset:0;opacity:var(--up,0);background:radial-gradient(circle at 20% 24%,#fff 0 2px,transparent 3px) 0 0/110px 130px,linear-gradient(#141c4d,#5a4a9c)}
-.nek{position:absolute;z-index:5;touch-action:none}
+.nek{position:absolute;z-index:5;touch-action:none}.nekudah .tile{fill:#fff6e0;stroke:#e7cf9a;stroke-width:2.5}.nekudah .sign{fill:#3b2a86;font-family:var(--font-letter);font-weight:800;paint-order:stroke;stroke:#fff;stroke-width:5;stroke-linejoin:round}.nek.called .nekudah{filter:drop-shadow(0 0 10px #ffe45c) drop-shadow(0 0 12px #ffe45c)}
 .afloat .friend{animation:afloat 3.4s ease-in-out infinite}@keyframes afloat{0%,100%{transform:translateY(-3%) rotate(-4deg)}50%{transform:translateY(3%) rotate(4deg)}}
 .world .treat{position:absolute;pointer-events:none;z-index:6;line-height:1;display:flex;align-items:center;justify-content:center;animation:popin .45s cubic-bezier(.3,1.7,.5,1)}
 .world .star{position:absolute;z-index:4}
 .hello{direction:rtl}.hello b{font:800 min(17vh,28vw,240px)/1 var(--font-letter);color:#1c86d1;-webkit-text-stroke:10px #fff;paint-order:stroke fill;animation:hello 4.8s ease-in-out infinite}.hello b:nth-child(1){color:#f2542d}.hello b:nth-child(3){color:#2f9e44}
-.shot.plain{display:flex;align-items:center;justify-content:center;font:800 min(26vw,17vh)/1 var(--font-letter);color:#fff;-webkit-text-stroke:0;background:#6cb7ea}.tile[data-game=honey] .plain{background:#f5a013}.tile[data-game=blast] .plain{background:#5a4a9c}.tile[data-game=train] .plain{background:#5aa855}
 #jar{direction:rtl}
 .line{position:absolute;inset:0;pointer-events:none}
 .rope{position:absolute;left:-4%;right:-4%;top:-16px;height:34px;border-bottom:4px solid #c9a06a;border-radius:50%}
 
 /* ---------- a new letter arrives in a parcel ---------- */
-#arrive{--p:min(56vw,38vh,300px);background:radial-gradient(circle at 50% 46%,#fff8df 0 18%,#fdeebb 46%,#f8dd93 100%)}
+/* as tall as leaves room above for the letter's hop */
+#arrive{--p:min(56vw,37vh,300px);background:radial-gradient(circle at 50% 46%,#fff8df 0 18%,#fdeebb 46%,#f8dd93 100%)}
 #arrive .parcel{position:absolute;left:50%;bottom:7%;width:var(--p);margin-left:calc(var(--p)/-2);z-index:2}
 .parcel svg{display:block;width:100%;overflow:visible;transform-origin:50% 100%}
 .parcel .lid{transform-box:fill-box;transform-origin:100% 100%;transition:transform .5s ease-out,opacity .5s ease-in}
@@ -493,9 +517,9 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
 /* a little one: its big one stands beside the parcel, and there is room for both */
 #arrive.two{--p:min(43vw,34vh,280px)}#arrive.two .parcel,#arrive.two .newcomer{left:66%}#arrive.two .newcomer{bottom:calc(7% + var(--p)*.6)}#arrive.two .newcomer.tail{bottom:calc(7% + var(--p)*.55)}
 #arrive .mum{position:absolute;left:calc(66% - var(--p)*1.47);bottom:7%;width:calc(var(--p)*1.05);z-index:1}
-#arrive .newcomer:has(.bare){translate:0 -9%}      /* up out of the paper, or its kometz can't be seen */
+#arrive .newcomer:has(.mark){translate:0 -15%}      /* up out of the paper, or a dot is lost in it */
 #arrive .pic{position:absolute;z-index:4;right:7%;top:9%;font-size:calc(var(--p)*.46);animation:popin .55s cubic-bezier(.3,1.7,.5,1)}
-@media (min-aspect-ratio:1/1){#arrive{--p:min(30vw,42vh,320px)}#arrive.two{--p:min(26vw,42vh,300px)}#arrive.two .parcel,#arrive.two .newcomer{left:56%}#arrive .mum{left:calc(56% - var(--p)*1.62)}#arrive .pic{right:auto;left:calc(50% + var(--p)*.72);top:22%}}
+@media (min-aspect-ratio:1/1){#arrive{--p:min(30vw,37vh,320px)}#arrive.two{--p:min(26vw,37vh,300px)}#arrive.two .parcel,#arrive.two .newcomer{left:56%}#arrive .mum{left:calc(56% - var(--p)*1.62)}#arrive .pic{right:auto;left:calc(50% + var(--p)*.72);top:22%}}
 
 .world .pegged{position:absolute;pointer-events:auto;transform-origin:50% 0;animation:swing 3.2s ease-in-out infinite}
 .pegged::before{content:"";position:absolute;z-index:1;left:50%;top:9%;width:9px;height:18%;margin-left:-4px;border-radius:3px;background:#e08a2e}
@@ -510,3 +534,103 @@ body{margin:0;background:var(--sky);color:var(--ink);font-family:var(--font-ui);
   background:var(--ink);color:#fff;font-weight:700;font-size:14px}
 #cog.holding{transform:scale(1.25);transition:transform .8s}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------------- the Mitzvah Tank ---------------- */
+#tank{background:linear-gradient(#8fd0ee,#dff1f8 38%,#86c46a 38%,#6fb257 53%,#d9d3c4 53%,#d9d3c4 60%,#7d838c 60%)}
+#tank[data-hour=gold]{background:linear-gradient(#8fbfe0,#ffe3bb 38%,#cdb258 38%,#b89c46 53%,#e0cfae 53%,#e0cfae 60%,#82796f 60%)}
+#tank[data-hour=snow]{background:linear-gradient(#a5cfe8,#eef6fb 38%,#eef5fa 38%,#d6e4ee 53%,#f3f7fa 53%,#f3f7fa 60%,#98a3ad 60%)}
+#tank[data-hour=evening]{background:linear-gradient(#34478f,#e3a6a8 38%,#4c8f72 38%,#3a7560 53%,#a8a4b4 53%,#a8a4b4 60%,#525a73 60%)}
+#tank.real{background:#8fd0ee}#tank.real>.slip{opacity:1!important}
+#tank>*{position:absolute}#tank .terrace{z-index:1;pointer-events:none}
+.house{position:absolute;bottom:0;pointer-events:auto}.house:active .front{filter:brightness(1.08)}
+.house .front{position:absolute;inset:0;width:100%;height:100%;display:block}.house .glass{fill:#5d86a6;transition:fill .4s}.house.lit .glass{fill:#ffd66b}.house .dark{fill:#3a2f2a}
+.house .leaf{transform-origin:58px 148px;transition:transform .4s}.house.open .leaf{transform:scaleX(.18)}.house .shutters{opacity:0;transition:opacity .35s}.house.closed .shutters{opacity:1}
+.house .pane{position:absolute;left:23%;top:21.5%;width:54%;height:39.5%;display:flex;align-items:flex-end;justify-content:center}.house .pane .friend{height:100%;width:auto;display:block;overflow:visible}.house.closed .pane{visibility:hidden}
+.house .got{position:absolute;left:9%;top:68%;width:29%;opacity:0;transition:opacity .4s .3s}.house.lit .got{opacity:1}.house .pic img,.choice .pic img,.gift .pic img,.pushka .pic img{display:block;width:100%;height:auto}
+#tank:not(.real) .house.called .pane .friend{filter:drop-shadow(0 0 10px #ffe45c) drop-shadow(0 0 12px #ffe45c)}#tank:not(.real) .house.ding .ding{animation:beat .5s}
+.rv{z-index:3}.rv svg{display:block;width:100%;height:100%;overflow:visible}#tank:not(.real) .rv .tyre{transform-box:fill-box}
+.duck svg{display:block;width:100%;height:100%}
+.pushka,.choice{z-index:4;transition:opacity .22s}.pushka.gone,.choice.gone,.slip.gone{opacity:0!important;pointer-events:none}.choice{animation:popin .45s cubic-bezier(.3,1.7,.5,1) both}
+.coin{z-index:5;border-radius:50%}#tank:not(.real) .coin{background:radial-gradient(circle at 36% 32%,#ffe9a0,#f0bf3e 60%,#c9921f);box-shadow:inset 0 0 0 5px #d9a32c66}.coin::after{content:"";position:absolute;inset:-26px}
+.coin.wait{animation:bobble 1.1s ease-in-out infinite alternate}@keyframes bobble{to{transform:translateY(-14%)}}
+.gift{z-index:6;pointer-events:none}
+/* what is written: the thing he reads. Always the page's own, so it is as sharp as print */
+#tank .slip{z-index:3;border-radius:14%;background:#fffdf4;color:#2b2722;box-shadow:0 0 0 4px #1f6fd0,0 0 0 8px #fff,0 10px 18px #0004;display:grid;place-items:center;animation:popin .42s cubic-bezier(.3,1.6,.5,1) both;transition:opacity .2s}
+#tank .slip svg{width:92%;height:92%;overflow:visible}#tank .slip .nekudah{width:82%;height:82%}#tank .slip.yes{box-shadow:0 0 0 4px #49b85c,0 0 0 8px #fff,0 10px 18px #0004}#tank .slip.big{background:#fffdf4;z-index:5}
+@media (prefers-reduced-motion:reduce){.coin.wait{animation:none}}
+
+/* ---------------- the town ---------------- */
+#town{background:linear-gradient(#26357c,#6a66b6 30%,#3b4f86 60%,#2f6b62);background-size:100% 100%}#town.real{background:#3a4488}
+#town>*{position:absolute}.street{border-radius:12px;color:#fff}.street:disabled{cursor:default}
+.street .homes{position:absolute;left:13%;width:56.5%;bottom:10%;height:62%;display:block}.street .homes [data-c]{fill:#26345e}.street .homes .on{fill:#ffd869}
+.street .end{position:absolute;left:1%;bottom:9%;height:80%;width:11.5%;display:flex;align-items:flex-end;justify-content:center}.street .end .pic,.gate .pic{display:block;width:100%;height:auto;font-size:inherit}.street .end img{width:100%;height:calc(var(--h)*.80);object-fit:contain;object-position:50% 100%;display:block;filter:brightness(.42) saturate(.5)}.street.whole .end img{filter:drop-shadow(0 0 6px #ffe27a)}#town:not(.real) .street.won .end{animation:won .8s ease-in-out;transform-origin:50% 100%}@keyframes won{40%{transform:translateY(-14%) scale(1.22)}70%{transform:none}}
+#town:not(.real) .street{border-bottom:calc(var(--h)*.09) solid #4f9271}#town:not(.real) .street.shut{border-color:#3e6f74}#town:not(.real) .street.later .homes{opacity:.42}#town:not(.real) .street.now{background:linear-gradient(transparent,#ffe27a44)}
+/* the sign of the street, at the end where it begins: on the right */
+.street .what{position:absolute;right:1.2%;bottom:16%;width:min(9.6%,calc(var(--h)*.72));aspect-ratio:1;border-radius:26%;background:#fffdf4;color:#2b2722;display:grid;place-items:center;box-shadow:0 0 0 2px #1f6fd0,0 2px 6px #0005}
+.street .what svg{width:86%;height:86%;overflow:visible}.street .what b{font:800 calc(var(--h)*.44)/1 var(--font-letter)}.street.later .what{opacity:.38}
+#town.real>.street,#town.real>.gate{opacity:1!important}#town.real .street :is(.homes,.end){visibility:hidden}#town.real .gate img{visibility:hidden}
+#town .rv{pointer-events:none;height:auto;aspect-ratio:202/116;z-index:2}
+.gate{left:max(8px,env(safe-area-inset-left,0px));bottom:max(6px,env(safe-area-inset-bottom,0px));width:clamp(72px,11dvh,112px);z-index:3;color:#fff}.gate .pic img{display:block;width:100%;height:auto}.gate b{position:absolute;left:0;right:0;bottom:0;font:800 clamp(13px,2.1dvh,20px)/1.1 var(--font-letter);-webkit-text-stroke:4px #234a3a;paint-order:stroke fill}
+#toTown{position:absolute;z-index:31;left:max(14px,env(safe-area-inset-left,0px));top:calc(env(safe-area-inset-top,0px) + 8px)}body:not([data-who=big]) #toTown,#scHome.night #toTown{display:none}
+
+/* ---------------- whose game is it? ---------------- */
+#scWho{overflow:auto;touch-action:pan-y}
+#who{margin:auto;width:min(560px,100%);padding:22px 18px calc(22px + env(safe-area-inset-bottom,0px));display:grid;gap:12px}#who h2{margin:0 0 4px;text-align:center;font:800 clamp(28px,7vw,38px)/1.1 var(--font-letter);color:var(--ink)}
+#who button{display:flex;align-items:center;gap:14px;text-align:left;border:2px solid var(--card-edge);border-bottom-width:5px;border-radius:22px;background:var(--card);color:var(--ink);padding:12px 16px;font-family:var(--font-ui);cursor:pointer}#who button[hidden]{display:none}#who button:active{transform:translateY(2px);border-bottom-width:3px}
+#who img{flex:0 0 auto;width:78px;height:78px;object-fit:contain}#who b{display:block;font:800 21px/1.2 var(--font-letter)}#who i{display:block;font-style:normal;font-size:15px;line-height:1.35;color:var(--ink-soft)}#who p{margin:4px 0 0;text-align:center;font-size:14px;color:var(--ink-soft)}
+
+/* ---------------- learning it late ----------------
+   Paper and ink. Nothing here jumps, and there is one thing to do on every page. */
+#scLate{background:#faf6ec;overflow:auto;-webkit-overflow-scrolling:touch}#scLate,#scLate *{touch-action:pan-y}
+#late{margin:0 auto;width:min(1120px,100%);min-height:100%;color:var(--ink);font-size:17px;line-height:1.45}#late p{margin:0}#late h2,#late h3{margin:0;font-family:var(--font-letter);font-weight:800;line-height:1.12}
+#late button{font-family:var(--font-ui);cursor:pointer;flex-shrink:0;line-height:1.3}#late button:focus-visible,#late summary:focus-visible,#who button:focus-visible{outline:3px solid #2b6ea8;outline-offset:3px}
+#late .main{font-weight:800;font-size:18px;color:#fff;background:#2f6a91;border:0;border-radius:14px;padding:14px 30px;min-height:52px}#late .main:active{background:#25587a}
+#late .second{font-weight:700;font-size:16px;color:var(--ink);background:transparent;border:2px solid #cdbf9f;border-radius:14px;padding:12px 22px;min-height:52px}
+#late .bar{height:8px;border-radius:8px;background:#e9dec7;overflow:hidden}#late .bar i{display:block;height:100%;border-radius:8px;background:var(--good);transition:width .35s ease}
+#late .k{font-size:15px;font-weight:700;color:#6d6252}#late .soft{color:#6d6252}
+/* the page to begin from */
+#late.front{padding:calc(env(safe-area-inset-top,0px) + 20px) 2px calc(env(safe-area-inset-bottom,0px) + 44px);display:flex;flex-direction:column;align-items:stretch;gap:20px}
+#late .top{padding-right:52px}#late .top h2{font-size:clamp(32px,6vw,44px)}#late .top p{margin-top:4px;color:#6d6252;font-size:18px}#late .top b{color:var(--ink)}#late .top .bar{margin-top:12px;max-width:440px}
+#late .next{display:flex;flex-wrap:wrap;align-items:center;gap:14px 28px;background:var(--card);border:2px solid var(--card-edge);border-radius:22px;padding:20px 22px}#late .next .words{flex:1 1 220px}#late .next h3{font-size:27px;margin:2px 0 4px}
+#late .few{display:flex;flex-wrap:wrap;gap:4px;max-width:330px}#late .few .sign{height:66px;width:auto}#late .few .nekudah{height:84px;width:auto}#late .next .main{flex:0 0 auto}
+#late.front>.second{align-self:flex-start;margin-top:-6px}
+#late .whole h3{font-size:22px}#late .whole>p{font-size:15px;color:#6d6252;margin:3px 0 10px;max-width:62ch}
+.chart{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%;font-family:var(--font-letter);font-weight:800;color:var(--ink)}.chart th,.chart td{padding:0;text-align:center;font-weight:800}
+.chart svg{display:block;margin:auto;height:clamp(37px,10.6vw,54px);width:100%;overflow:visible}.chart thead th{position:sticky;top:0;z-index:1;background:#faf6ec}.chart .nekudah{height:clamp(28px,7.6vw,40px)}
+.chart td{border-top:1px solid #e9dec7}.chart th.l{border-top:1px solid #e9dec7}.chart button{display:block;width:100%;border:0;padding:3px 0;background:none;color:inherit;font:inherit;border-radius:8px}.chart td button:disabled{color:#cbbfa6;cursor:default}
+.chart th.l button{color:#7a4b1d}.chart td button.own{color:#2f7a2c;box-shadow:inset 0 -3px 0 -1px #7dba79}.chart td button:not(:disabled):active,.chart th button:active{background:#efe4cb}
+.chart.across svg{height:54px}.chart.across .nekudah{height:40px}.chart.across thead th{position:static}
+#late details{border-top:2px solid var(--card-edge);padding-top:12px}#late summary{font-weight:800;cursor:pointer;padding:8px 0}#late ol{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:2px 22px}
+#late li button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid #e9dec7;background:none;color:var(--ink);font-size:16px;font-weight:600;padding:12px 4px;min-height:48px}#late li button:disabled{color:#8b8070;cursor:default}#late li .cs{font:800 20px/1 var(--font-letter);color:#7a4b1d}#late li em{margin-left:auto;font-style:normal;font-size:14px;font-weight:700;color:#2f7a2c}
+/* a sitting: one card at a time */
+#late.sit{display:flex;flex-direction:column}#late.sit .topbar .bar{flex:1 1 auto}#late .card{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;width:min(620px,100%);margin:0 auto;padding:8px 4px calc(18px + env(safe-area-inset-bottom,0px))}
+#late .card h3{font-size:clamp(25px,5vw,32px)}#late .card>p{max-width:46ch;text-wrap:balance}#late .big{color:var(--ink)}#late .big .sign{display:block;height:min(36dvh,300px);width:auto;overflow:visible;font-family:var(--font-letter);font-weight:800}#late .big .nekudah{display:block;height:min(26dvh,200px);width:auto;overflow:visible}
+#late .sign,#late .nekudah{font-family:var(--font-letter);font-weight:800;overflow:visible}#late .nekudah .tile,.chart .nekudah .tile{fill:#f1e7d0;stroke:#cdbf9f;stroke-width:3}#late .nekudah .sign,.chart .nekudah .sign{fill:#b45a12;color:#b45a12;stroke:none}
+#late .ear{display:inline-flex;align-items:center;justify-content:center;gap:9px;border:2px solid #cdbf9f;border-radius:14px;background:var(--card);color:var(--ink);font-weight:700;font-size:16px;padding:10px 18px;min-height:50px}#late .ear svg:not(.sign){width:24px;height:24px;color:#2f6a91}#late .ear.on{border-color:#2f6a91}#late .ear.round{width:92px;height:92px;border-radius:50%}#late .ear.round svg{width:42px;height:42px}
+#late .three{display:flex;gap:10px}#late .ear.tall{flex-direction:column;gap:2px;padding:8px 16px 10px}#late .ear.tall .sign{height:84px;width:auto}
+#late .nine{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:min(400px,100%)}#late :is(.nine,.pick,.reads) button{border:2px solid var(--card-edge);border-radius:18px;background:var(--card);color:var(--ink);padding:4px}#late .nine button{padding:6px 2px 4px}#late .nine .sign{height:min(11dvh,84px);width:100%}#late .nine .on{border-color:#2f6a91}
+#late .pick{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:min(420px,100%);margin-top:6px}#late .pick button{padding-top:9px}#late .pick .sign{height:min(19dvh,140px);width:100%}#late .pick .yes{border-color:var(--good);background:#eef7ea;box-shadow:0 0 0 3px var(--good)}#late .pick .no{border-style:dashed;border-color:#b45a12}#late .pick.over button{cursor:default}
+#late .reads{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;width:min(900px,96vw)}#late .reads .sign{height:min(24dvh,18vw,150px);width:100%}#late .reads button{padding:7px 0 2px}#late .reads .now{border-color:#2f6a91;box-shadow:0 0 0 3px #2f6a9155}#late .reads [aria-pressed=true]{border-style:dashed;border-color:#b45a12;background:#fbf0e2}#late.aloud .card{width:min(900px,100%)}
+#late .foot{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:12px;min-height:124px;margin-top:8px;width:100%}#late .two{display:flex;gap:12px}#late .foot .tell{max-width:44ch;text-wrap:balance}#late .tell small{display:block;margin-top:.35em;font-weight:500;font-size:.92em;color:var(--ink-soft)}
+#late .how{width:min(360px,100%);height:auto}#late .how text{font-family:var(--font-letter);font-weight:800}#late .how .lab text{font-family:var(--font-ui);font-weight:700}#late .teach ul,#late.teach ul{list-style:none;margin:0;padding:0;display:grid;gap:9px;max-width:40ch;text-align:left}
+#late .count b{font:800 84px/1 var(--font-letter);color:#2f7a2c}#late .count span{font-size:20px;color:#6d6252;margin-left:10px}
+@media (min-width:700px){#late .pick.n3,#late .pick.n4{grid-template-columns:repeat(4,1fr);width:min(620px,100%)}#late .pick.n3{grid-template-columns:repeat(3,1fr);width:min(480px,100%)}}
+@media (max-height:520px){#late .big .sign{height:44dvh}#late .card{gap:4px}#late .foot{min-height:64px;flex-direction:row;justify-content:center;flex-wrap:wrap}#late .pick,#late .pick.n3,#late .pick.n4{grid-template-columns:repeat(4,1fr);width:min(560px,100%)}#late .pick .sign{height:30dvh}#late .ear.round{width:60px;height:60px}#late .nine{grid-template-columns:repeat(9,1fr);width:100%}#late .nine .sign{height:24dvh}#late .how{height:32dvh;width:auto}#late.teach ul{grid-template-columns:1fr 1fr 1.4fr;gap:16px;max-width:760px;font-size:15px}#late .reads .sign{height:36dvh}
+  /* the way on is always in sight, however low the screen */
+  #late.sit .foot{position:sticky;bottom:0;z-index:2;min-height:0;margin-top:0;padding:16px 0 calc(8px + env(safe-area-inset-bottom,0px));background:linear-gradient(#faf6ec00,#faf6ec 16px)}#late.sit .card{padding-bottom:0}#late.sit .foot .main,#late.sit .foot .second{min-height:46px;padding-top:9px;padding-bottom:9px}
+  /* and the letter stands beside its words */
+  #late .ear.tall{flex-direction:row;padding:4px 12px}#late .ear.tall .sign{height:54px}#late .ear.tall svg:not(.sign){width:20px;height:20px}
+  #late.sit .card:has(>.big){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);column-gap:30px;align-content:center;justify-items:start;text-align:left;width:min(720px,100%)}#late.sit .card:has(>.big)>*{grid-column:2}#late.sit .card:has(>.big)>.big{grid-column:1;grid-row:1/span 6;place-self:center end}#late.sit .card:has(>.big) .big .sign{height:min(56dvh,230px)}#late.sit .card:has(>.big) .big .nekudah{height:min(46dvh,190px)}#late.sit .card:has(>.big)>.foot{position:static;justify-content:flex-start;padding-top:8px;background:none}}
+@media (max-width:420px){#late .two{gap:8px}#late .main,#late .second{padding-left:20px;padding-right:20px}}
+/* a small phone held upright: the cards, what is said about them, and the way on, all of it at once */
+@media (max-height:740px) and (max-aspect-ratio:1/1){#late .ear.round{width:66px;height:66px}#late .ear.round svg{width:32px;height:32px}#late .card{gap:6px;padding-top:2px}#late .pick{gap:9px;margin-top:2px}#late .pick button{padding-top:6px}#late .pick .sign{height:14dvh}
+  #late .big .sign{height:27dvh}#late .big .nekudah{height:17dvh}#late.teach .foot{min-height:0}#late .ear.tall .sign{height:58px}#late .foot{gap:8px;margin-top:4px;line-height:1.36}#late .main,#late .second{min-height:48px;padding-top:10px;padding-bottom:10px}
+  #late.sit .foot{position:sticky;bottom:0;z-index:2;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px));background:linear-gradient(#faf6ec00,#faf6ec 12px)}#late.sit .card{padding-bottom:0}}
+/* ten columns, each as wide as a finger needs */
+@media (max-width:340px){#panel .hold{margin-inline:-9px}}
+
+body.down[data-who=late] #cog{opacity:0;pointer-events:none}
+
+/* which settings are for whom */
+body[data-who=small] #panel [data-for]:not([data-for~=small]),body[data-who=big] #panel [data-for]:not([data-for~=big]),body[data-who=late] #panel [data-for]:not([data-for~=late]){display:none!important}
+#panel .chart{background:#fffdf6}#panel .chart thead th{background:#fffdf6}#panel .chart svg{height:34px}#panel .chart .nekudah{height:28px}#panel .hold{max-height:46dvh;overflow:auto;border:2px solid var(--card-edge);border-radius:12px;padding:0 4px}

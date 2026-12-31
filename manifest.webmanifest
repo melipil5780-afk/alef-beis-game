@@ -1,7 +1,7 @@
 {
   "name": "Alef Beis",
   "short_name": "Alef Beis",
-  "description": "The Alef-Beis, in a familiar voice.",
+  "description": "The Alef-Beis and the nekudos, in a familiar voice.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

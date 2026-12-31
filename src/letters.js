@@ -10,9 +10,12 @@
  * Words: Lashon Kodesh, kosher only, easy to draw, nothing frightening. No word begins
  * with veis, chof, fei or sof, so those have none. None is spelled so that said the
  * Ashkenazi way it sounds like a different English word (dag, a fish, would be "dog"). */
-/* Each `ch` is a single character, the dot included, so a letter can be a key. */
+import { CLIPS } from "./clips.js";
+
+/* Each `ch` is a single character, the dot included, so a letter can be a key. `soon` is a word out
+   of Yiddishkeit that takes the place of the other one as soon as she has recorded it. */
 export const ALEF_BEIS = [
-  { id: "alef",    ch: "א",  name: "Alef",    word: ["ohr", "אוֹר", "light"] },
+  { id: "alef",    ch: "א",  name: "Alef",    word: ["ohr", "אוֹר", "light"], soon: ["esrog", "אֶתְרוֹג", "esrog"] },
   { id: "beis",    ch: "בּ",  name: "Beis",    word: ["bayis", "בַּיִת", "house"] },
   { id: "veis",    ch: "ב",  name: "Veis" },
   { id: "gimmel",  ch: "ג",  name: "Gimmel",  word: ["gan", "גַּן", "garden"] },
@@ -25,17 +28,17 @@ export const ALEF_BEIS = [
   { id: "yud",     ch: "י",  name: "Yud",     word: ["yeled", "יֶלֶד", "child"] },
   { id: "kof",     ch: "כּ",  name: "Kof", word: ["kochov", "כּוֹכָב", "star"] },
   { id: "chof",    ch: "כ",  name: "Chof" },
-  { id: "lamed",   ch: "ל",  name: "Lamed",   word: ["lev", "לֵב", "heart"] },
-  { id: "mem",     ch: "מ",  name: "Mem",     word: ["mayim", "מַיִם", "water"] },
+  { id: "lamed",   ch: "ל",  name: "Lamed",   word: ["lev", "לֵב", "heart"], soon: ["lulav", "לוּלָב", "lulav"] },
+  { id: "mem",     ch: "מ",  name: "Mem",     word: ["mayim", "מַיִם", "water"], soon: ["menorah", "מְנוֹרָה", "menorah"] },
   { id: "nun",     ch: "נ",  name: "Nun",     word: ["ner", "נֵר", "candle"] },
   { id: "samech",  ch: "ס",  name: "Samech",  word: ["sukkah", "סֻכָּה", "sukkah"] },
   { id: "ayin",    ch: "ע",  name: "Ayin",    word: ["etz", "עֵץ", "tree"] },
   { id: "pei",     ch: "פּ",  name: "Pei",     word: ["paamon", "פַּעֲמוֹן", "bell"] },
   { id: "fei",     ch: "פ",  name: "Fei" },
-  { id: "tzadik",  ch: "צ",  name: "Tzadik",  word: ["tzipor", "צִפּוֹר", "bird"] },
-  { id: "kuf",     ch: "ק",  name: "Kuf",     word: ["keshes", "קֶשֶׁת", "rainbow"] },
+  { id: "tzadik",  ch: "צ",  name: "Tzadik",  word: ["tzipor", "צִפּוֹר", "bird"], soon: ["tzitzis", "צִיצִית", "tzitzis"] },
+  { id: "kuf",     ch: "ק",  name: "Kuf",     word: ["keshes", "קֶשֶׁת", "rainbow"], soon: ["kiddush", "קִדּוּשׁ", "kiddush"] },
   { id: "reish",   ch: "ר",  name: "Reish",   word: ["rimon", "רִמּוֹן", "pomegranate"] },
-  { id: "shin",    ch: "שׁ",  name: "Shin",    word: ["shemesh", "שֶׁמֶשׁ", "sun"] },
+  { id: "shin",    ch: "שׁ",  name: "Shin",    word: ["shemesh", "שֶׁמֶשׁ", "sun"], soon: ["shofar", "שׁוֹפָר", "shofar"] },
   { id: "sin",     ch: "שׂ",  name: "Sin",     word: ["simlah", "שִׂמְלָה", "dress"] },
   { id: "tof",     ch: "תּ",  name: "Tof", word: ["torah", "תּוֹרָה", "Torah"] },
   { id: "sof",     ch: "ת",  name: "Sof" },
@@ -61,15 +64,28 @@ export const NEKUDOS = [
   { id: "kubutz",  mark: "אֻ",  name: "Kubutz (three dots)" },
   { id: "shuruk",  mark: "אוּ", name: "Shuruk (the vov with a dot)" },
 ];
+/* A shuruk and a kubutz make the same sound (30 December 2026: "the shuruk and kubutz make same sound"). So the shuruk has
+   no recordings of its own: how it reads is said with hers of the kubutz, after its own name. */
+export const SOUNDS_AS = { shuruk: "kubutz" };
 
 /* A letter that comes after another one, once that one is known: without its dot, or at the end of a word. */
 const by = Object.fromEntries([...ALEF_BEIS, ...FINALS].map(l => [l.id, l.ch]));
 export const AFTER = Object.fromEntries([["veis", "beis"], ["chof", "kof"], ["fei", "pei"], ["sin", "shin"], ["sof", "tof"],
   ["final-chof", "chof"], ["final-mem", "mem"], ["final-nun", "nun"], ["final-fei", "fei"], ["final-tzadik", "tzadik"]].map(([a, b]) => [by[a], by[b]]));
 
-export const KOMETZ = "\u05B8";
-const all = Object.fromEntries([...ALEF_BEIS, ...FINALS].map(l => [l.ch, l]));
-export const bare = c => c.endsWith(KOMETZ) ? c.slice(0, -1) : c;
+/* ---------- a letter with its nekudah ----------
+ * A reading ("ba") is written as the letter and then the nekudah's own sign, one string: "בַּ". A letter is
+ * always one character, so everything after the first is the nekudah (a shuruk's is two: the vov and its dot). */
+export const SIGN = Object.fromEntries(NEKUDOS.map(n => [n.id, n.mark.normalize("NFD").slice(1)]));
+export const KOMETZ = SIGN.kometz;
+const all = Object.fromEntries([...ALEF_BEIS, ...FINALS].map(l => [l.ch, l])), named = Object.fromEntries(NEKUDOS.map(n => [SIGN[n.id], n]));
+export const bare = c => c.length > 1 ? c[0] : c;
+/* which nekudah it has: "patach", or null for a letter by itself */
+export const nekOf = c => c.length > 1 ? named[c.slice(1)].id : null;
+export const withNek = (c, id) => bare(c) + SIGN[id];
+/* The five that end a word take none here (a final chof does, and comes with reading words). A vov is not given a
+   shuruk: that would be two vovs, and he would be looking for the letter. */
+export const takes = (c, id) => ALEF_BEIS.some(l => l.ch === c) && !(id === "shuruk" && c === "ו");
 export const idOf = c => all[bare(c)].id;
 export const nameOf = c => all[bare(c)].name;
-export const wordOf = c => all[bare(c)].word || null;
+export const wordOf = c => { const l = all[bare(c)]; return l.soon && CLIPS.word.includes("word-" + l.soon[0]) ? l.soon : l.word || null; };

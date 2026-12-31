@@ -12,8 +12,10 @@
  * She asks for one letter after another until they are all aboard, straight away: he
  * should never sit looking at a train that has gone quiet. Only the first one of a trip
  * says anything about what he knows, because after that there are fewer to choose from.
- * If he taps another, it says who it is and stays on the platform, and she asks again.
- * Two of those and the right one hops, with its wagon lit. (Until 23 December 2026 the
+ * He taps the letter, or the wagon with that letter on it. If he taps another, it says who it is and
+ * stays on the platform, and she asks again.
+ * Then the right one hops as she says it, with its wagon lit: after one of those if the
+ * letter is still new to him, after two if he knows it (ask.js). (Until 23 December 2026 the
  * wrong one got on as well, so the train filled up and left whatever he tapped: he was
  * being paid for not listening.)
  * A letter he is only just meeting has its wagon lit up; after that he has to listen.
@@ -27,7 +29,8 @@ import * as V from "./voice.js";
 import * as S from "./sfx.js";
 import * as L from "./learn.js";
 import { makeAsk } from "./ask.js";
-import { friend, jiggle, picture, suitFor, wordFor, HUES } from "./art.js";
+import { takes, withNek } from "./letters.js";
+import { friend, jiggle, picture, suitFor, wordFor, fitted, onWagon, under, BOARD, onBoard, HUES } from "./art.js";
 import { follow } from "./tell.js";
 import { real } from "./stage.js";
 import { railway } from "./rail.js";
@@ -52,11 +55,12 @@ const engineSvg = c => `<svg viewBox="0 0 120 120" aria-hidden="true">
   <path d="M100 84h12l8 18H96z" fill="#3b352e"/><rect x="4" y="80" width="104" height="11" rx="4" fill="#3b352e"/>
   ${wheel(30, 100, 18)}${wheel(82, 103, 15)}</svg>`;
 
-const wagonSvg = (ch, c) => `<svg viewBox="0 0 100 62" aria-hidden="true">
+const wagonSvg = (ch, c) => { const nek = ch.length > 1, b = BOARD, out = nek ? b.wheel : 24; return `<svg viewBox="0 0 100 62" aria-hidden="true">
   <rect x="-6" y="34" width="112" height="6" fill="#3b352e"/>
   <path d="M4 2h92l-6 42H10z" fill="${c}"/><rect x="0" y="0" width="100" height="8" rx="4" fill="#fff" opacity=".4"/>
-  <text x="50" y="38" text-anchor="middle" font-size="40" fill="#fff">${ch}</text>
-  ${wheel(26, 49, 12)}${wheel(74, 49, 12)}</svg>`;
+  ${nek ? "" : onWagon(ch, 50, 38, 40, `fill="#fff"`)}
+  ${wheel(50 - out, 49, 12)}${wheel(50 + out, 49, 12)}
+  ${nek ? `<rect x="${b.x - b.w / 2}" y="${b.y - b.h / 2}" width="${b.w}" height="${b.h}" rx="8" fill="#fffaf0" stroke="#3b352e" stroke-opacity=".45" stroke-width="2"/><g transform="translate(${b.x} ${b.y})">${fitted(ch, onBoard(ch), `fill="#2b2a33"`)}</g>` : ""}</svg>`; };
 
 export function makeTrain(app){
   const world = app.$("#train");
@@ -69,12 +73,15 @@ export function makeTrain(app){
   let fair = false;                   /* everybody was still waiting when she asked, so it was a real choice */
 
   /* a run of the Alef-Beis, as many as the train can carry, each time from further on */
-  let from = 0;
+  /* Once there is a nekudah besides the kometz, every other such train is a row of that: "Patach Alef, a. Patach
+     Beis, ba", which is how a row has always been read in cheder. */
+  let from = 0, rows = 0;
   const inOrder = () => {
-    const most = world.clientWidth > 700 ? 6 : 4, mine = L.apart(L.AZ.filter(c => app.state.set.includes(c)));
+    const s = app.state, id = (s.neks || []).length && s.sounds !== false && rows++ % 2 === 0 ? L.turnOf(s, rows >> 1) : null;
+    const wide = world.clientWidth, most = wide > 700 ? 6 : id && wide < 420 ? 3 : 4, all = id ? L.inOrder(L.ready(s).filter(c => takes(c, id))) : L.AZ.filter(c => s.set.includes(c)), mine = L.apart(all);
     if(mine.length < 3) return null;
     if(from + 3 > mine.length) from = 0;
-    const row = mine.slice(from, from + most); from += most; return row;
+    const row = mine.slice(from, from + most); from += most; return id ? row.map(c => withNek(c, id)) : row;
   };
 
   const choose = () => {
@@ -84,14 +91,15 @@ export function makeTrain(app){
     if(row) return row;
     const s = app.state;
     const next = L.question(s, last); wanted = next.ch; sound = next.sound;      /* the first one is one he knows, as in the other games */
-    return L.inOrder(next.group);
+    /* four wagons across a phone held upright would be too small to read a nekudah on */
+    return L.inOrder(next.ch.length > 1 && world.clientWidth < 420 ? next.group.slice(0, 3) : next.group);      /* the one she asks for is the first of them */
   };
 
   function measure(n){
     const W = world.clientWidth, H = world.clientHeight;
     const rail = H * .52;
     const u  = Math.min(W / (n + 1.3), rail / 2, 170);
-    const cu = Math.min(W / (n - .05), (H - rail) * .8 / 1.3, 200);
+    const cu = Math.min(W / (n + .15), (H - rail) * .8 / 1.3, 200);      /* what stands beside a letter, a shuruk or a cholam, keeps off the edge too */
     size = { W, H, rail, u, cu };
   }
 
@@ -109,7 +117,7 @@ export function makeTrain(app){
       const el = document.createElement("button");
       el.type = "button"; el.className = "wagon"; el.style.width = u + "px";
       el.setAttribute("aria-label", "Wagon " + ch);
-      el.innerHTML = `<span class="seat" style="width:${u * .84}px;height:${u * 1.09}px"></span>` +
+      el.innerHTML = `<span class="seat${under(ch) ? " high" : ""}" style="width:${u * .84}px;height:${u * 1.09}px"></span>` +
                      wagonSvg(ch, PAINT[(c + i + 1) % PAINT.length]);
       const w = { ch, el, seat: el.firstChild, full: false, taken: false };
       el.addEventListener("pointerdown", e => { e.preventDefault(); tapWagon(w); });
@@ -165,10 +173,16 @@ export function makeTrain(app){
   }
 
   /* ---------- one trip ---------- */
-  async function trip(){
+  /* `on`: the train as it was before he turned the tablet round: { row, gone } */
+  async function trip(on = null){
     const me = life;
     phase = "arrive"; target = null; q.stop();
-    build(choose());
+    build(on ? on.row : choose());
+    if(on){
+      for(const w of wagons) if(on.gone.includes(w.ch)){ const f = crowd.find(f => f.ch === w.ch); f.gone = true; f.el.remove(); w.taken = w.full = true; w.seat.innerHTML = friend(w.ch, f.hue, suitFor(w.ch)); }
+      phase = "load"; if(crowd.every(f => f.gone)) return ready();
+      await finishing(); if(me === life && phase === "load" && !target){ ask(); nudgeLater(); } return;
+    }
     roll(true);
     V.next(() => me === life && phase === "arrive", V.has("react-here"));
     await slide(-size.W * 1.1, 0, 1700, "cubic-bezier(.2,.7,.3,1)");
@@ -193,7 +207,8 @@ export function makeTrain(app){
     fair = left.length > 1 && (spelling || left.length === crowd.length);
     /* that one goes by name, so it can't count for a letter whose kometz he is on */
     const s = app.state;
-    q.start(target, !spelling && L.bySound(s, target), fair && (!spelling || s.set.includes(target) && L.card(s.hist, target).box < L.SOUND), left.length);
+    const read = target.length > 1;      /* with a nekudah: the whole of it, or just how it reads if that is what this train was made up for */
+    q.start(target, read ? !spelling && target === wanted ? sound : true : !spelling && L.bySound(s, target) && !left.some(c => L.sameReading(c, target)), fair && !(read && spelling) && (!spelling || s.set.includes(target) && L.card(s.hist, target).box < L.SOUND), left.length);
     askFor(target);
     nudgeLater();
   }
@@ -201,8 +216,8 @@ export function makeTrain(app){
     const me = life;
     const mine = ++asks, still = () => me === life && phase === "load" && ch === target && mine === asks;
     const owed = q.held(c => crowd.some(f => f.ch === c && !f.gone));
-    if(owed){ jiggle(crowd.find(f => f.ch === owed && !f.gone).el.firstChild, app.reduced); await V.say(V.letterClip(owed)); await V.wait(300); await finishing(); if(!still()) return; }
-    const ok = await V.question(ch, q.sound, q.asking(still), () => { if(still() && q.shown()) light(ch); });      /* its wagon lights up as she says it */
+    if(owed){ jiggle(crowd.find(f => f.ch === owed && !f.gone).el.firstChild, app.reduced); await V.say(V.nameClip(owed)); await V.wait(300); await finishing(); if(!still()) return; }
+    const ok = await V.question(ch, q.sound, q.asking(still), () => { if(still()) if(q.helped) hint(); else if(q.shown()) light(ch); });      /* its wagon lights up as she says it, and when he needs it so does the letter */
     /* something cut her off: she asks again */
     if(!ok && still()){ await V.wait(1400); if(still() && !V.talking() && !document.hidden) askFor(ch); }
   }
@@ -244,10 +259,9 @@ export function makeTrain(app){
     if(how === "early"){ jiggle(f.el.firstChild, app.reduced); if(!q.heard && !V.talking()) askFor(target); return; }      /* he hasn't heard which one yet: she finishes asking */
     if(how === "wrong" || how === "told"){      /* told: she had only got to "Where is the..." */
       if(how === "wrong") S.bonk(); jiggle(f.el.firstChild, app.reduced);
-      if(q.helped) hint();
       nudgeLater();
       const mine = ++asks;                    /* whatever she was in the middle of asking, this is the one that asks again */
-      await V.say(...V.called(f.ch, asked && how === "wrong")); await V.wait(500); await finishing();
+      await V.say(...(how === "wrong" ? V.called(f.ch, !!asked) : [V.nameClip(f.ch)])); await V.wait(500); await finishing();
       if(me === life && phase === "load" && target && mine === asks && !document.hidden) askFor(target);
       return;
     }
@@ -261,10 +275,10 @@ export function makeTrain(app){
     S.drop(); S.sparkle();
     const lastOne = crowd.every(x => x.gone);
     const w = wagons.find(x => x.ch === f.ch && !x.taken); let due = false, reads = false;        /* due: she is at its word, and it is still in the air. reads: she is reading it with its kometz */
-    const read = () => follow(w.seat.firstChild, f.ch, { off: true, reduced: app.reduced });
+    const read = () => follow(w.seat.firstChild, f.ch, { off: f.ch.length < 2, reduced: app.reduced });
     w.taken = true;
     const spoken = V.found(f.ch, asked, real ? V.cheer(s.praise, q.how, q.need()) : null, s.sayWord ? V.wordLines(f.ch, L.card(s.hist, f.ch).box < L.APART) : null,
-      () => { if(w.full) jiggle(w.seat.firstChild, app.reduced); }, () => { due = true; if(w.full) showWord(w); },
+      () => { if(f.ch.length > 1){ reads = true; if(w.full) read(); } else if(w.full) jiggle(w.seat.firstChild, app.reduced); }, () => { due = true; if(w.full) showWord(w); },
       !asked && L.hears(s, f.ch) && (() => { reads = true; if(w.full) read(); }));          /* the rest sparkle: praise every time would only hold him up, and the last one was no choice at all */
     nudgeLater();
 
@@ -380,7 +394,7 @@ export function makeTrain(app){
     if(me !== life) return;
     for(const w of wagons){
       jiggle(w.seat.firstChild, app.reduced);
-      if(!await V.next(() => me === life, V.letterClip(w.ch))) return;
+      if(!await V.next(() => me === life, V.nameClip(w.ch))) return;
     }
   }
 
@@ -476,6 +490,8 @@ export function makeTrain(app){
   function tapWagon(w){
     if(w.full) jiggle(w.seat.firstChild, app.reduced);
     else jiggle(w.el, app.reduced);
+    /* its letter is on it: he has shown her which one it is just as well as by touching the letter itself */
+    const f = phase === "load" && target && !w.taken && crowd.find(f => f.ch === w.ch && !f.gone); if(f) return tapFriend(f);
     if(target || !V.label(w.ch)) S.tick(3);          /* not while she wants one of them, or is reading off who is on board */
   }
 
@@ -486,7 +502,8 @@ export function makeTrain(app){
     clearTimeout(rt);
     rt = setTimeout(() => {
       if(app.current !== "train" || (size.W === world.clientWidth && size.H === world.clientHeight)) return;
-      stop(); trip();
+      const on = phase === "load" || phase === "ready" ? { row: wagons.map(w => w.ch), gone: wagons.filter(w => w.taken).map(w => w.ch) } : null;      /* nobody he has put on has to get off */
+      stop(); trip(on);
     }, 250);
   });
 

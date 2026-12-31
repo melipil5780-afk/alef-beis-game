@@ -27,7 +27,7 @@ import * as L from "./learn.js";
 import { makeAsk } from "./ask.js";
 import { makeFish } from "./fish.js";
 import { makeDeep } from "./deep.js";
-import { listening, wordFor, friend, jiggle, picture, suitFor } from "./art.js";
+import { listening, wordFor, friend, jiggle, picture, suitFor, print } from "./art.js";
 import { follow } from "./tell.js";
 
 /* Soap-bubble colours: sunshine, coral, mint, lavender, sky, peach, blossom. */
@@ -35,7 +35,6 @@ const HUES = [48, 8, 152, 272, 199, 27, 330];
 
 const MAX_BUBBLES = 13;
 const SPAWN_MS    = 620;      /* a new bubble about twice a second */
-const PLAIN_SHARE = 0.15;     /* clear on purpose. More turn out clear once there are enough letters up */
 const ROW         = 6;        /* caught letters before the whole screen celebrates */
 const ASK_AFTER   = 400;      /* quiet between finding one and the next question */
 
@@ -65,7 +64,7 @@ export function makePop(app){
   function addToRow(ch){
     const s = row.children[Math.min(caught, ROW - 1)];
     caught++;
-    if(s){ s.textContent = ch; s.className = "slot full"; }
+    if(s){ print(s, ch); s.className = "slot full"; }
   }
   function celebrate(){
     shower();
@@ -185,7 +184,7 @@ export function makePop(app){
   function friends(){
     const all = field.querySelectorAll(".found"); if(!all.length) return [];
     const o = field.getBoundingClientRect(), at = e => { const r = e.getBoundingClientRect(), x = r.left - o.left - field.clientLeft, y = r.top - o.top - field.clientTop; return { x, y, w: r.width, h: r.height, cx: x + r.width / 2, cy: y + r.height / 2 }; };
-    return [...all].map(e => { const p = e.querySelector(".pic"), v = p && p.querySelector("svg"); return { svg: e.querySelector(".friend"), r: at(e.querySelector(".friend")), pic: p && { ...at(p), text: p.textContent, svg: v && v.innerHTML } }; });
+    return [...all].map(e => { const p = e.querySelector(".pic"), v = p && p.querySelector("svg"), im = p && p.querySelector("img"); return { svg: e.querySelector(".friend"), r: at(e.querySelector(".friend")), pic: p && { ...at(p), text: p.textContent, svg: v && v.innerHTML, src: im && im.src } }; });
   }
   function paint(dt){
     if(!deep) return;
@@ -220,7 +219,7 @@ export function makePop(app){
      * three-year-old to hit (never under about 64px across).
      */
     const base = Math.min(W, H);
-    const r = Math.max(32, base * (0.085 + Math.random() * 0.075));
+    const r = Math.max(ch && ch.length > 1 ? 41 : 32, base * (0.085 + Math.random() * 0.075));      /* a nekudah needs more room to be seen */
     const el = document.createElement("button"), hue = HUES[Math.floor(Math.random() * HUES.length)];
     el.type = "button";
     el.className = ch ? "bub" : "bub plain";
@@ -228,7 +227,7 @@ export function makePop(app){
        repeated; six colours read as six things worth touching. */
     el.style.setProperty("--h", hue);
     if(ch){
-      el.textContent = ch;
+      print(el, ch, true);
       el.style.fontSize = (r * 0.95) + "px";
       el.setAttribute("aria-label", "Letter " + ch);
     } else {
@@ -312,24 +311,12 @@ export function makePop(app){
   /* Can he still get to it? One about to float off the top does not count.
      (Parked ones never leave.) */
   const inReach = b => parked() || b.y > field.clientHeight * .3;
-  const targetUp = () => items.some(b => b.ch === target && inReach(b));
+  const near = c => items.filter(b => b.ch === c && inReach(b)).length, targetUp = () => near(target) > 0;
 
   /* Which letter goes on the next bubble. */
-  function nextLetter(){
-    if(live && !targetUp()) return target;
-    if(Math.random() < PLAIN_SHARE) return null;
-
-    /* Spread the letters out. The screen kept showing three B's at once, which
-       looks like a fault rather than a choice and wastes two of the few bubbles
-       he can see. A flat cap of two did not hold up: with a full field and a
-       four-letter set there are more lettered bubbles than the cap allows, so
-       it was always exhausted and the choice fell back to pure chance, clumps
-       and all. The cap is a share of what is actually up instead. */
-    const all = c => items.filter(b => b.ch === c), most = group.length < 3 ? 3 : 2;
-    const pool = group.filter(c => all(c).length < 3 && all(c).filter(inReach).length < most);
-    if(!pool.length) return null;          /* enough letters up: a clear one */
-    return pool[Math.floor(Math.random() * pool.length)];
-  }
+  const nextLetter = () => L.riser({ target, group, live }, c => items.filter(b => b.ch === c).length, near);
+  /* how many different ones he can see: what his answer is worth goes by that (learn.js), and not by how many there were meant to be */
+  const inSight = () => new Set(items.filter(b => b.ch && b.y > 0 && b.y < field.clientHeight).map(b => b.ch)).size;
 
   /* Keep them off each other.
    *
@@ -404,8 +391,11 @@ export function makePop(app){
     paint(0);
   }
 
+  /* she has asked for it, and the last one is about to float away: the next comes up at once, however many there are.
+     On the next beat it was sometimes too late, and he looked for a second or two for a letter that wasn't there */
+  const missed = () => live && !targetUp();
   function spawn(){
-    if(items.length >= MAX_BUBBLES) return;
+    if(items.length >= MAX_BUBBLES && !missed()) return;
     make(nextLetter(), false);
   }
 
@@ -428,7 +418,7 @@ export function makePop(app){
 
     {
       sinceSpawn += dt * 1000;
-      if(sinceSpawn >= SPAWN_MS){ sinceSpawn = 0; spawn(); }
+      if(sinceSpawn >= SPAWN_MS || missed()){ sinceSpawn = 0; spawn(); }
       for(const b of items){
         b.y  -= b.vy * dt;
         b.ph += dt * b.sp;
@@ -560,10 +550,10 @@ export function makePop(app){
        the game felt dead between questions. */
     if(!b.ch){ burst(b, false); if(!live) V.reactIfQuiet("pop"); return; }      /* while she is asking it only pops: no word that sounds like an answer */
 
-    const how = live ? q.tap(b.ch) : "idle";
+    if(live) q.among(inSight()); const how = live ? q.tap(b.ch) : "idle";
     /* she is in the middle of saying something about a letter: it wobbles, and she finishes */
     /* she had only got to "Where is the...": she says who he touched, and asks again */
-    if(how === "told"){ if(parked()) settle(); V.say(V.letterClip(b.ch)); soon(AGAIN); return; }
+    if(how === "told"){ if(parked()) settle(); V.say(V.nameClip(b.ch)); soon(AGAIN); return; }
     if(how === "early" || how === "idle" && !V.label(b.ch)){ if(how === "idle"){ S.drop(); q.hold(b.ch); } if(parked()) settle(); return; }
     /* she has not asked for anything yet: it pops and says what it was */
     if(how === "idle"){ burst(b, false); return; }
@@ -571,9 +561,8 @@ export function makePop(app){
     if(how === "wrong"){
       S.bonk();                                       /* it only wobbles: the one she wants is still out there */
       if(parked()) settle();
-      V.say(...V.called(b.ch, bySound));              /* it says what it is */
-      if(q.helped){ asked.show(target); glow(); }     /* quietly show him, no sound */
-      soon(AGAIN);                                    /* and then she asks again */
+      V.say(...V.called(b.ch, !!bySound));            /* it says what it is, the whole of it */
+      soon(AGAIN);                                    /* and then she asks again, and shows him if he needs it: see card() */
       return;
     }
 
@@ -584,7 +573,7 @@ export function makePop(app){
 
     burst(b, true);
     S.sparkle();
-    const it = meet(b.ch, b, bySound && V.kometzClip(b.ch));
+    const it = meet(b.ch, b, b.ch.length > 1 || bySound && V.kometzClip(b.ch));
     asked.show(null);
     const sound = bySound;
     choose();
@@ -628,17 +617,19 @@ export function makePop(app){
     if(!live){
       live = true; q.start(target, bySound, true, group.length);
       clearOthers();
-    } else if(unanswered > 1) glow();      /* she has asked twice and he has had a good while */
+    } else if(unanswered > 1) q.helped = true;      /* she has asked twice and he has had a good while */
     if(!targetUp()){
       /* parked, nothing rises: a bubble made below the edge would stay there */
       if(parked() && items.length > 8){ const x = items.shift(); x.el.remove(); }
       make(target, parked());
       if(parked()) settle();
     }
+    /* and with only the right one up it isn't a question: whatever he taps is right */
+    const others = group.filter(c => c !== target); if(others.length && !others.some(near)){ make(others[Math.floor(Math.random() * others.length)], parked()); if(parked()) settle(); }
     const me = life, was = target;
-    const still = () => me === life && live && was === target, card = () => { if(still()) asked.show(q.face(), !q.shown()); };
+    const still = () => me === life && live && was === target, card = () => { if(still()){ asked.show(q.face(), !q.shown()); if(q.helped) glow(); } };      /* as she says it, not before: the name and the letter together */
     const owed = q.held(c => items.some(b => b.ch === c && inReach(b)));
-    if(owed){ press(items.find(b => b.ch === owed && inReach(b))); await V.say(V.letterClip(owed)); await V.wait(300); if(!still()) return; if(V.talking() || document.hidden) return soon(350); }
+    if(owed){ press(items.find(b => b.ch === owed && inReach(b))); await V.say(V.nameClip(owed)); await V.wait(300); if(!still()) return; if(V.talking() || document.hidden) return soon(350); }
     asked.show(q.face(), !q.heard || !q.shown());          /* the ear, until she says it: then he sees it and hears it together */
     const ok = await V.question(target, bySound, q.asking(still), card);
     if(!still()) return;

@@ -3,6 +3,7 @@
  * Everything is where the page has it: see stage.js.
  */
 import { M, chain, shape, rgb, mix, dice, clamp } from "./stage.js";
+import { things, pictured } from "./things.js";
 
 const BOX = rgb("#ec7f52"), LID = rgb("#f39465"), RIBBON = rgb("#ffd44d");
 const parts = {
@@ -16,7 +17,7 @@ const parts = {
 };
 
 export function playroom(world){
-  let st, was = null, off = 0;
+  let st, was = null, off = 0; const thing = things(() => st);
   const put = (n, at, col, o) => st.put(st.mesh("parcel-" + n, parts[n]), at, col, o);
 
   return {
@@ -64,7 +65,7 @@ export function playroom(world){
       const him = world.querySelector(".newcomer .friend"); if(him) st.friend(him, zc, { free: .5 });
       const mum = world.querySelector(".mum .friend"); if(mum) st.friend(mum, zc - D / 2, { on: G });      /* level with the front of the box, or the floor hides its feet */
       const pic = world.querySelector(":scope > .pic");
-      if(pic){ const q = st.rect(pic), im = pic.querySelector("svg"), d = im ? st.drawing("w" + pic.innerHTML.length, im.innerHTML, "-30 -24 160 140") : st.emoji(pic.textContent), zp = zc - D * .2, kp = st.k(zp); st.picture(d, st.wx(q.cx, zp), st.wy(q.cy, zp), zp, q.w / 100 * kp); }
+      if(pic) pictured(st, thing, pic, zc - D * .2, false);
 
       /* stars out of the box, once */
       if(open && !st.calm && off < 1.9) for(let i = 0; i < 20; i++){

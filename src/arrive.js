@@ -8,14 +8,19 @@
  * every game from that moment. A little letter comes to its big one, who is standing
  * there waiting for it, and they are called by their name together.
  *
+ * A new nekudah comes the same way. She says what it is called with only the nekudah lit, and then
+ * reads three letters he knows with it, one after another under the very same sign: "Patach Alef, a.
+ * Patach Beis, ba. Patach Gimmel, ga." What stays is the nekudah, and what changes is the letter.
+ *
  * Nothing here can be got wrong or got stuck in. If he doesn't touch the parcel
  * it opens by itself, and when she has finished it goes on to his game.
  */
 import * as V from "./voice.js";
 import * as S from "./sfx.js";
 import * as L from "./learn.js";
-import { friend, jiggle, picture, suitFor, wordFor, anyHue } from "./art.js";
-import { tell } from "./tell.js";
+import { friend, jiggle, picture, suitFor, wordFor, anyHue, point } from "./art.js";
+import { takes, withNek } from "./letters.js";
+import { tell, follow, yourTurn } from "./tell.js";
 import { real } from "./stage.js";
 import { playroom } from "./parcel.js";
 
@@ -33,7 +38,9 @@ export function makeArrive(app){
   const solid = playroom(world);
   let down = () => {};
 
+  let nek = null, three = [];      /* a nekudah, and the letters he meets it with */
   function enter(letter, next){
+    nek = L.NEK.includes(letter) ? letter : null; if(nek){ const all = L.inOrder(L.ready(app.state).filter(c => takes(c, nek))); three = L.apart(all.length ? all : ["א"]).slice(0, 3); letter = withNek(three[0], nek); }
     life++; ch = letter; then = next; him = null; done = false; nudges = 0;
     world.innerHTML = `<button class="parcel" type="button" aria-label="A parcel">${PARCEL}</button>`;
     box = world.firstChild; mum = null; hue = anyHue(); world.classList.toggle("two", L.little(letter));
@@ -70,7 +77,7 @@ export function makeArrive(app){
     clearTimeout(timer);
 
     /* His from this moment, even if he goes home before she has finished. */
-    app.join(ch);
+    app.join(nek || ch);
 
     box.classList.add("open");
     him = document.createElement("button");
@@ -90,13 +97,14 @@ export function makeArrive(app){
     /* a phone call: she waits, rather than telling an empty room */
     const back = async () => { while(document.hidden && me === life) await V.wait(400); return me === life; };
     if(!await back()) return;
+    if(nek) return meetNek(me);
     const pic = !suit && picture(wordFor(ch));
     let left;
     do {
       left = false;
       const away = () => { left = left || document.hidden; };
       document.addEventListener("visibilitychange", away);
-      await tell(him.firstChild, ch, { reduced: app.reduced, here: () => me === life, onWord: () => { if(pic && !world.querySelector(".pic")) world.insertAdjacentHTML("beforeend", pic); } });
+      await tell(him.firstChild, ch, { yours: app.state.sayIt, reduced: app.reduced, here: () => me === life, onWord: () => { if(pic && !world.querySelector(".pic")) world.insertAdjacentHTML("beforeend", pic); } });
       document.removeEventListener("visibilitychange", away);
       if(!await back()) return;
     } while(left);                 /* he missed some of it, so he hears it again */
@@ -105,6 +113,18 @@ export function makeArrive(app){
     /* and once more, because the first time he was looking at the parcel */
     if(!V.talking()){ jiggle(him.firstChild, app.reduced); if(mum) jiggle(mum.firstChild, app.reduced);      /* the two of them: one name for both */ await V.say(V.letterClip(ch)); }
     if(me === life) goSoon(900);
+  }
+
+  /* "Patach", and then three letters with it. Heard to the end or not, he goes on to his game after */
+  async function meetNek(me){
+    const f = him.firstChild, here = () => me === life, off = () => V.done(6000);
+    f.dataset.lit = "mark"; await V.say(V.nekClip(nek)); await V.wait(350); await off(); if(!here()) return; delete f.dataset.lit;
+    for(const [i, c] of three.entries()){
+      ch = withNek(c, nek); if(i){ S.hop(); point(f, ch, true); jiggle(f, app.reduced); await V.wait(app.reduced ? 100 : 420); if(!here()) return; }
+      await V.say(() => { follow(f, ch, { reduced: app.reduced }); }, ...V.spoken(ch)); await V.wait(420); await off(); if(!here()) return;
+    }
+    if(app.state.sayIt) await yourTurn(f, { here, reduced: app.reduced });
+    if(here()) goSoon(700);
   }
 
   /* He pokes it: it says its name, and stays a little longer. */

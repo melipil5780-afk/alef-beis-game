@@ -11,7 +11,7 @@
  *      ones are mixed in among ones he knows (pick).
  */
 
-import { ALEF_BEIS, FINALS, AFTER, nameOf } from "./letters.js";
+import { ALEF_BEIS, FINALS, NEKUDOS, AFTER, nameOf, bare, nekOf, withNek, takes } from "./letters.js";
 
 /* The twenty-two, in their order. */
 export const AZ = ALEF_BEIS.map(l => l.ch).filter(c => !AFTER[c]);
@@ -29,10 +29,10 @@ export const spell = c => `${nameOf(c)} (${c})`;
 const ALIKE = "א צע|\uFB31 ב\uFB3B\uFB44|ב \uFB31כנ|ג נז|ד רהך|ה חתד|ו זין|ז ון|ח הת|ט מס|י ו|\uFB3B כ\uFB31|כ \uFB3Bבפ|ל ך|מ טםס|נ גכ|ס םט|ע צא|\uFB44 פ\uFB3B|פ \uFB44כ|צ עץא|ק רך|ר דך|\uFB2A \uFB2B|\uFB2B \uFB2A|\uFB4A תח|ת \uFB4Aחה|ך רדן|ם סמ|ן וז|ף פך|ץ צע";
 export const LOOKALIKE = Object.fromEntries(ALIKE.split("|").map(p => p.split(" ")).map(([c, l]) => [c, [...l]]));
 
-/* Written side by side these spell a Name, so they are never put next to each other. */
-const HOLY = "יה";
-export const clash = (a, b) => !!a && !!b && HOLY.includes(a) && HOLY.includes(b);
-export const inOrder = cs => [...cs].sort((a, b) => AZ.indexOf(root(a)) - AZ.indexOf(root(b)) || LETTERS.indexOf(a) - LETTERS.indexOf(b));
+/* Written side by side these spell a Name, so they are never put next to each other: a yud and a hei, and
+   two yuds, each with a nekudah. */
+export const clash = (a, b) => { if(!a || !b) return false; const x = bare(a), y = bare(b); return x === "י" && (y === "ה" || y === "י") || x === "ה" && y === "י"; };
+export const inOrder = cs => [...cs].sort((a, b) => AZ.indexOf(root(bare(a))) - AZ.indexOf(root(bare(b))) || LETTERS.indexOf(bare(a)) - LETTERS.indexOf(bare(b)) || NEK.indexOf(nekOf(a)) - NEK.indexOf(nekOf(b)));
 /* the same row without the second of them */
 export const apart = cs => cs.filter((c, i) => !cs.slice(0, i).some(x => clash(x, c)));
 
@@ -71,10 +71,11 @@ export const TOP_BOX = BOX_GAP.length - 1;
  *
  * Alef-Beis, as it has always been taught, and never his own name's letters first as in the
  * English game. Names that sound alike are kept apart until he is ready (rivals). */
-const RHYME = ["\uFB31בה\uFB44פ", "\uFB3Bכ\uFB4Aת", "טח", "\uFB2A\uFB2B", "זע", "ךכ", "םמ", "ןנ", "ףפ", "ץצ"];
+const RHYME = ["\uFB31בה\uFB44פ", "\uFB3Bכ\uFB4Aת", "טח", "\uFB3Bק", "\uFB2A\uFB2B", "זע", "ךכ", "םמ", "ןנ", "ףפ", "ץצ"];
 export const rhymes = (a, b) => !!b && RHYME.some(g => g.includes(a) && g.includes(b));
 /* with the same nekudah these read the same */
 const SAME_READING = ["אע", "בו", "חכ", "ט\uFB4A", "\uFB3Bק", "ס\uFB2Bת"];
+export const sameReading = (a, b) => a !== b && SAME_READING.some(g => g.includes(a) && g.includes(b));
 export const teachOrder = () => AZ.slice();
 
 /* His age, which only sets limits: the most letters he is ever asked to choose
@@ -88,8 +89,10 @@ export const stageOf = n => STAGES[n] || STAGES[3];
 
 export function blank(){ return {box:0, seen:0, right:0, wrong:0, last:-99}; }
 
+/* A nekudah has a card of its own, by its name, just like a letter: "ba" is about the patach (see THE NEKUDOS) */
+export const keyOf = c => c.length === 1 ? c : NEK.includes(c) ? c : nekOf(c);
 export function card(hist, c){
-  var x = hist[c];
+  var x = hist[keyOf(c)];
   if(!x) return blank();
   return {box:x.box|0, seen:x.seen|0, right:x.right|0, wrong:x.wrong|0,
           last:(x.last==null?-99:x.last|0)};
@@ -112,6 +115,9 @@ export const choices = (s, c) => tired(s) || card(s.hist, c).box < 1 ? 2 : room(
 /* The five that end a word have no nekudah to learn: that level isn't there for them. */
 const vowels = (s, c) => s.sounds !== false && !ENDS.includes(c);
 
+/* all of his that take a nekudah */
+export const withNekudos = set => { const l = set.filter(c => !ENDS.includes(c)); return l.length ? l : set; };
+
 /* Ask for it with its kometz ("Kometz Beis, bo")? Always while he is learning that, and every other
    time that letter comes up after that, so that he keeps both. It goes by the letter's
    own answers: new and known letters take turns, so counting rounds would always land a
@@ -128,7 +134,7 @@ export function bySound(s, c){
    children taught the names came out with "bo" and not "b"), and it is how Alef-Beis is taught.
    Until 24 December 2026 the first four letters, which come without a parcel, were only ever
    named in three of the four games. Call it once his answer has been counted. */
-export const hears = (s, c) => { const { box, seen } = card(s.hist, c); return vowels(s, c) && box < SOUND && seen % 2 === 1; };
+export const hears = (s, c) => { if(c.length > 1) return false; const { box, seen } = card(s.hist, c); return vowels(s, c) && box < SOUND && seen % 2 === 1; };
 /* The letters to put next to it: at most choices() of them in all. Ones that read the same
    with a kometz (tes and tof) are never up together when she asks that way. Before he is ready
    to tell lookalikes apart those keep away, and so do names that sound alike (beis, veis).
@@ -140,11 +146,11 @@ export const hears = (s, c) => { const { box, seen } = card(s.hist, c); return v
    So each letter is owed: every time it is the answer it should also be up as a wrong one
    as often as luck would have it, and the ones owed most go first. `last`, just asked and
    never asked twice running, keeps out of the way if it can: it can't be the answer. */
-export function rivals(s, c, sound, rnd = Math.random, last = null){
+export function rivals(s, c, sound, rnd = Math.random, last = null, pool = s.set){
   const box = card(s.hist, c).box, ready = box >= APART, owed = x => (s.hist[x] || {}).owed || 0;
-  const twin = x => clash(c, x) || sound && SAME_READING.some(g => g.includes(c) && g.includes(x));
+  const twin = x => clash(c, x) || sound && sameReading(c, x);
   const cost = x => (ready ? 0 : alike(c, x) * 200 + rhymes(c, x) * 100) + (last && x === last) * 3 - owed(x);
-  const all = shuffle(s.set.filter(x => x !== c && !twin(x)), rnd).sort((a, b) => cost(a) - cost(b)), n = choices(s, c) - 1;
+  const all = shuffle(pool.filter(x => x !== c && !twin(x)), rnd).sort((a, b) => cost(a) - cost(b)), n = choices(s, c) - 1;
   const row = xs => apart(xs).slice(0, n);
   if(!ready) return row(all);
   /* telling it apart: at least one that looks like it, and more often two */
@@ -155,16 +161,39 @@ export function rivals(s, c, sound, rnd = Math.random, last = null){
 /* The next question, the same way in every game: which letter, by name or by sound, and
    what goes next to it. The first of a sitting is one he knows, and so is every one while
    he is tired. `pool`: the letters it may be, if not all of his. */
-export function question(s, last = null, pool = s.set, rnd = Math.random){
+export function question(s, last = null, pool = s.set, rnd = Math.random, same = false){
+  const owe = (c, n) => { const a = s.hist[c] || (s.hist[c] = blank()); a.owed = Math.max(-OWED, Math.min(OWED, (a.owed || 0) + n)); };
+  if(!s.firstOfSession && nekTurn(s, rnd)){      /* a nekudah is owed the same way, under the letter she names: the others are about the letter */
+    const q = reading(s, last, rnd, { same }), wrong = q.group.filter(x => x !== q.ch && bare(x) === bare(q.ch)).map(nekOf);
+    owe(nekOf(q.ch), wrong.length); for(const x of wrong) owe(x, -1); return q;
+  }
   const other = pool.filter(c => c !== last && !clash(c, last));
   const ch = s.firstOfSession || tired(s) ? opener(s.hist, tired(s) && other.length ? other : pool, rnd) : pick(s.hist, pool, s.round, last, rnd);
   s.firstOfSession = false;
-  const sound = bySound(s, ch), wrong = rivals(s, ch, sound, rnd, last);
-  const owe = (c, n) => { const a = s.hist[c] || (s.hist[c] = blank()); a.owed = Math.max(-OWED, Math.min(OWED, (a.owed || 0) + n)); };
+  const sound = bySound(s, ch), wrong = rivals(s, ch, sound, rnd, last, pool);
   owe(ch, wrong.length); for(const x of wrong) owe(x, -1);
   return { ch, sound, group: [ch, ...wrong] };
 }
-const OWED = 10;
+const OWED = 10, LOOKS = 2, THIRD = 1 / 3;
+
+/* Bubbles: who is on the next one that comes up out of the water? null: nobody, a clear one.
+ *
+ * All that he is to choose between comes up while she is still busy with the last one, and in no order of its own. Sent up
+ * only as she asked, the right one was always the newest, and wasn't there yet when he heard its name. Sent up first, it was
+ * always the highest: right four times in five, where luck is right every second time (30 December 2026). Either is a trick
+ * he could learn instead of the letter. test/fair.test.mjs keeps it so.
+ *
+ * `all` says how many of one there are, `near` how many of those he can still get to, and `live` that she has asked. */
+const CLEAR = .15;      /* clear on purpose. More turn out clear once there are enough letters up */
+export function riser({ target, group, live }, all, near, rnd = Math.random){
+  const one = l => l[Math.floor(rnd() * l.length)]; if(live && !near(target)) return target;
+  const away = group.filter(c => !near(c)); if(away.length) return one(away);
+  if(rnd() < CLEAR) return null;
+  /* Three B's at once look like a fault and not like a choice. A flat cap of two didn't hold up: with a full field there are
+     more letters up than that, so it was always used up and fell back to chance, clumps and all */
+  const most = group.length < 3 ? 3 : 2, pool = group.filter(c => all(c) < 3 && near(c) < most);
+  return pool.length ? one(pool) : null;
+}
 
 /* He answered. How much does that say?
  *
@@ -186,7 +215,9 @@ const OWED = 10;
  * `tapped` is the one he took instead. If she asks for B and he taps E, he doesn't know E
  * either, or he would have left it alone: so that one goes back one step as well. Without
  * it, whichever letter a boy likes to tap is always right when its turn comes, and climbs. */
+export const weight = (ok, n) => ok ? Math.log(.9 * n) : -Math.log((1 - 1 / n) / .1);
 export function answer(s, c, ok, n = Math.min(choices(s, c), s.set.length), tapped = null){
+  if(c.length > 1) return answerNek(s, c, ok, n, tapped);
   if(n < 2) return helped(s, c);
   if(tired(s)) return resting(s, c, ok);
   const was = card(s.hist, c).box, half = ok && was >= EAR && n <= 2 && !(s.hist[c] || {}).half;
@@ -229,7 +260,7 @@ function watch(s, c, ok, n){
   const r = run || (s.run = { t: 0, missed: [], was: {}, recent: (s.recent || []).slice() });
   if(!r.was[c]) r.was[c] = { ...a };
   if(!strong) return;
-  r.t += ok ? -Math.log(.9 * n) : Math.log((1 - 1 / n) / .1);
+  r.t -= weight(ok, n);
   if(!ok && !r.missed.includes(c)) r.missed.push(c);
   if(r.t <= 0) s.run = null;
 }
@@ -293,6 +324,7 @@ export function newDay(s, day){
   if(s.lastDay === day) return false;
   const away = daysBetween(s.lastDay, day) >= AWAY;
   if(s.lastDay) s.since += s.did == null ? 1 : s.did >= PLENTY ? 2 : s.did > 0 ? 1 : 0;
+  if(s.lastDay && s.did) s.nekSince = (s.nekSince | 0) + 1;
   if(away) s.since = 0;                                  /* back after a week or more: the ones he had come first */
   s.fresh = s.tiredOn && s.tiredOn === s.lastDay ? 1 : (s.fresh || 0) + 1;      /* days he has played since */
   s.forgive = !away && (!s.tiredOn || s.fresh > FRESH);
@@ -330,6 +362,147 @@ export function queue(s){
 }
 export const upcoming = s => queue(s)[0] || null;
 
+/* ---------- THE NEKUDOS ----------
+ *
+ * Kometz comes with the letters themselves (SOUND). Then the others, one at a time, in the order
+ * of the cheder, and each under every letter he knows: "Patach Alef, a. Patach Beis, ba." That is
+ * how it has always been taught, and it is what the day-school reading teachers who went back to
+ * teaching step by step do too: one new sign, with all the letters, read as one piece.
+ *
+ * So he learns nine signs and not two hundred and forty readings, and it is the SIGN that has the
+ * ladder: seen at the top (Meeting it), then only heard, "Patach Beis, ba", then by "ba" alone,
+ * then among the ones that look like it. The letter under question is always one he knows well.
+ * What stands next to it is the same letter with another nekudah, another letter with the same one,
+ * and one that is both, so whatever he takes instead says which of the two he mixed up. */
+export const NEK = NEKUDOS.map(n => n.id);
+/* The ones he has, in the order they came. `s.neks` is without the kometz, which comes by itself */
+export const neksOf = s => ["kometz", ...(s.neks || [])];
+/* Signs that look alike, and signs that sound alike: how much so is a matter of where one is from, so by ear alone they are never up together */
+const NEK_ALIKE = { kometz: ["patach"], patach: ["kometz"], tzeirei: ["segol", "sheva"], segol: ["tzeirei", "kubutz"], sheva: ["tzeirei", "chirik"], cholam: ["chirik", "shuruk"], chirik: ["cholam", "sheva"], kubutz: ["segol"], shuruk: ["cholam"] };
+const NEK_SOUND = [["kubutz", "shuruk"], ["tzeirei", "cholam"], ["sheva", "segol"], ["sheva", "chirik"]];
+export const looksLike = (a, b) => NEK_ALIKE[a].includes(b) || NEK_ALIKE[b].includes(a);
+export const soundsLike = (a, b) => a !== b && NEK_SOUND.some(p => p.includes(a) && p.includes(b));
+/* would two readings sound the same, or as good as? */
+export const sameSound = (a, b) => { const x = bare(a), y = bare(b), m = nekOf(a), n = nekOf(b); return a !== b && (x === y || sameReading(x, y)) && (m === n || soundsLike(m, n)); };
+
+/* The nekudah to read a letter with when nothing is being asked, for the n-th time: the newest every other time, and
+   the ones before it in between */
+export const turnOf = (s, n) => { const have = neksOf(s); return n % 2 ? have[(n >> 1) % have.length] : have[have.length - 1]; };
+/* letters that are solid enough to put any nekudah under */
+export const ready = s => s.set.filter(c => !ENDS.includes(c) && card(s.hist, c).box >= SOUND);
+const pickFrom = (list, rnd) => list[Math.floor(rnd() * list.length)];
+/* Is this question about a nekudah? Every other one while one is new, one in three after that, and none while he is tired */
+function nekTurn(s, rnd){
+  if(!(s.neks || []).length || tired(s) || s.sounds === false || ready(s).length < 3) return false;
+  return rnd() < (s.neks.some(id => isNew(s.hist, id)) ? .5 : .34);
+}
+/* "Which one is ba?": { ch: the reading, sound: true for the whole of it and "only" for how it reads, group }.
+   `same`: all of them the one letter, each with another nekudah (Blast off) */
+export function reading(s, last = null, rnd = Math.random, { id = null, letters = ready(s), most = null, same = false } = {}){
+  const have = neksOf(s), box = x => card(s.hist, x).box;
+  if(!id){      /* the newest most of all, and otherwise whichever has waited longest */
+    const newest = have[have.length - 1], rest = have.slice(0, -1).sort((a, b) => overdue(s.hist, b, s.round) - overdue(s.hist, a, s.round));
+    id = isNew(s.hist, newest) ? rnd() < .75 ? newest : rest[0] : rnd() < .4 ? newest : rest[0];
+  }
+  const known = letters.filter(c => takes(c, id)), was = last && bare(last), free = known.filter(c => c !== was && !clash(c, was)), open = free.length ? free : known;
+  /* mostly a letter he hasn't read with this one yet, so that in the end he has read every letter with every nekudah */
+  const unread = open.filter(c => !((s.lit || {})[id] || "").includes(c)), ch = pickFrom(unread.length && rnd() < .6 ? unread : open, rnd), c = withNek(ch, id);
+  const b = box(id), n = most || (b < 1 ? 2 : room(s)), only = byReading(s, id), sound = only ? "only" : true;
+  /* The other signs. While this one is new, the ones that don't look like it if there are any, and once he tells it apart more often
+     the ones that do. And before the rest those that are owed (see rivals): the newest stood under her letter nearly only when it
+     was the answer, and so always taking the newest got a pretend child four or five nekudos he couldn't read */
+  const signed = x => x && takes(ch, x) && withNek(ch, x), owed = x => (s.hist[x] || {}).owed || 0, cost = x => (looksLike(id, x) ? b >= APART ? -LOOKS : 200 : 0) - owed(x);
+  const signs = shuffle(have.filter(x => x !== id && signed(x)), rnd).sort((x, y) => cost(x) - cost(y));
+  const other = shuffle(known.filter(x => x !== ch && !clash(x, ch) && !(b < APART && (alike(ch, x) || sameReading(ch, x)))), rnd), group = [c];
+  const add = x => { if(x && group.length < n && !group.includes(x) && !group.some(g => clash(g, x)) && !group.some(g => (only || bare(g) !== bare(x)) && sameSound(g, x))) group.push(x); };      /* two that sound the same are never up together. The one letter with a kubutz and a shuruk may be, while she says which nekudah */
+  if(same){ for(const x of signs) if(group.length < Math.max(2, Math.min(3, n)) && signed(x) && !(only && group.some(g => sameSound(g, signed(x))))) group.push(signed(x)); return { ch: c, sound, group }; }
+  /* The same letter with another sign: with two to choose from this is the question. With more, now and then that letter with a
+     third one as well, and otherwise other letters, and what those wear is drawn by lot from what is up already. Until 30 December
+     2026 they wore the right sign. Then the right one was always the one that was like both of the others, and a child who tapped
+     that was right 93 times in 100 without listening, and was given all nine */
+  add(signed(signs[0])); if(n > 2 && rnd() < THIRD) add(signed(signs[1]));
+  const worn = () => shuffle([...new Set(group.map(nekOf))], rnd), dress = (x, id) => takes(x, id) && withNek(x, id);
+  if(group.length === n - 2 && other[0]) for(const x of worn()) add(dress(other[0], x));      /* two letters and two signs, each with each */
+  for(const x of other) add(dress(x, worn()[0]));
+  add(signed(signs[1])); for(const x of other) add(withNek(x, id));
+  return { ch: c, sound, group };
+}
+/* Does she ask for it by how it reads alone ("ba"), without the name of the nekudah? From SOUND on, and at the top every other time */
+const byReading = (s, id) => { const { box, right, wrong } = card(s.hist, id); return box >= SOUND && (box < APART || (right + wrong) % 2 === 1); };
+/* He answered one. The sign goes up or down as a letter does. If he took another letter with the very same sign, he
+   knows the sign, and it is the letter that goes back. */
+function answerNek(s, c, ok, n, tapped){
+  if(n < 2) return helped(s, c);
+  if(tired(s)) return resting(s, c, ok);
+  const id = nekOf(c), was = card(s.hist, id).box, only = byReading(s, id);
+  if(!ok && tapped && tapped.length > 1 && nekOf(tapped) === id && bare(tapped) !== bare(c)){ touched(s.hist, id).last = s.round; return answer(s, bare(c), false, n, bare(tapped)); }
+  if(!ok && tapped && tapped.length > 1 && nekOf(tapped) !== id) mistook(s, nekOf(tapped));
+  const half = ok && was >= EAR && n <= 2 && !(s.hist[id] || {}).half, a = grade(s.hist, id, ok, s.round, 2, half ? 0 : 1);
+  a.half = half ? 1 : 0;
+  if(ok && was >= EAR && s.lastDay && a.on !== s.lastDay){ a.on = s.lastDay; a.days = (a.days | 0) + 1; }
+  if(was < KNOWN && a.box >= KNOWN && s.lastDay && a.days < DAYS_TO_KNOW) a.box = KNOWN - 1;
+  if(only) a.lately = [...(a.lately || []), ok ? n : -n].slice(-READS.last);      /* right or not, and out of how many: see reads() */
+  if(ok && was >= EAR){ const l = s.lit || (s.lit = {}); if(!(l[id] || "").includes(bare(c))) l[id] = (l[id] || "") + bare(c); }      /* which letters he has read it with */
+  played(s); s.recent = (s.recent || []).concat(ok ? 1 : 0).slice(-LATELY);
+  return a;
+}
+/* The nekudah that comes next, or null: `s.readable` are the ones she has recorded with every letter */
+export const nextNek = s => NEK.find(id => id !== "kometz" && (s.readable || []).includes(id) && !(s.neks || []).includes(id) && !(s.nekOff || []).includes(id)) || null;
+/* ---------- when the next nekudah comes ----------
+ *
+ * When this child is ready for it, whatever his age and however many days it has been:
+ *   - the first one after the kometz when he knows enough letters well (LETTERS_FIRST): by ear, and with
+ *     their kometz, right again and again. Fewer when it is all going easily. His age only sets how many;
+ *   - each one after that when he KNOWS the one before it: right again and again, among the ones that look like
+ *     it, and on three different days, which is the top of its ladder; and when he READS it, by itself: out of
+ *     his last ten answers when she said only "ba", see reads();
+ *   - never while one he had before has slipped, while it is all hard for him, or while too many letters are new;
+ *   - after NEK_STUCK days with the same one it is enough that he reads it nearly half of the time without luck, and
+ *     after twice as many that he finds it when she names it: the next one may look nothing like the ones he mixes
+ *     up. Not even then if he doesn't know it by its name;
+ *   - and while one is new it counts as two new letters, so that fewer of those come with it.
+ * A grown-up can bring one at any time, or take one out.
+ *
+ * Until 30 December 2026 the next came as soon as he had found the last one three times by ear. Playing it through
+ * with pretend children (test/nekudos.test.mjs) showed what that did: one who needs more time was given three new
+ * ones in ten days, and knew the first of them one time in three. Then it went by the ladder alone. That was right for
+ * most, but one who mixes up the signs climbed it by their names ("Patach Beis, ba"), and could read the last one
+ * by itself only half the time when the next one came. So it looks at the reading as well. */
+export const LETTERS_FIRST = { 3: [16, 12], 4: [14, 10], 5: [10, 8] }, NEK_STUCK = 30;      /* the second number: when it is easy for him */
+export const lettersFirst = s => (LETTERS_FIRST[s.stage] || LETTERS_FIRST[3])[form(s).how === "easy" ? 1 : 0];
+export const lettersKnown = s => s.set.filter(c => card(s.hist, c).box >= APART).length;
+const newNek = s => (s.neks || []).some(id => isNew(s.hist, id));
+/* How well does he read it by itself? Out of his last ten answers when she said only "ba". 1 is always and 0 is no better than
+   luck: with two to choose from half of them come out right without knowing anything, with four a quarter. Six in a row are
+   enough for one who has hardly ever missed it. One who has could do that by luck, so he is asked ten times */
+export const READS = { last: 10, few: 6, misses: 2, sure: .75, half: .4 };
+export function reads(s, id){
+  const l = (s.hist[id] || {}).lately; if(!l) return 1;      /* saved before this was kept: the ladder alone */
+  if(l.length < (card(s.hist, id).wrong <= READS.misses ? READS.few : READS.last)) return 0; let got = 0, of = 0; for(const x of l){ const luck = 1 / Math.abs(x); got += (x > 0) - luck; of += 1 - luck; } return Math.max(0, got / of);
+}
+const knowsNek = (s, id) => {
+  const { box } = card(s.hist, id), well = reads(s, id), long = s.nekSince | 0;
+  return box >= KNOWN && well >= READS.sure || box >= SOUND && (long >= NEK_STUCK && well >= READS.half || long >= NEK_STUCK * 2);
+};
+/* What it is still waiting for: more "letters", the one "before" it, one that has "slipped". "" when it is time */
+export function nekWaits(s){
+  const have = s.neks || [], last = have[have.length - 1];
+  return lettersKnown(s) < lettersFirst(s) ? "letters" : last && !knowsNek(s, last) ? "before" : have.some(id => id !== last && card(s.hist, id).box < SOUND) ? "slipped" : "";
+}
+const askedNek = s => (s.nekSoon || []).find(id => !(s.neks || []).includes(id));
+export function nekArrival(s, anyDay = false){
+  const asked = askedNek(s), next = asked || nextNek(s); if(!next || s.sounds === false || doneToday(s) && !anyDay) return null;
+  if(asked) return ready(s).length >= 3 ? next : null;
+  if(s.auto === false || tooMuch(s) || tiredToday(s) || s.since < every(s) && !anyDay) return null;
+  return nekWaits(s) ? null : next;
+}
+/* What is in the parcel today, if there is one: a letter a grown-up asked for, then a nekudah when it is time for one, or else the next letter */
+export const newcomer = s => { const c = arrival(s); return c && (s.soon || []).includes(c) ? c : nekArrival(s) || c; };
+export function joinNek(s, id){
+  if(!neksOf(s).includes(id)) (s.neks || (s.neks = [])).push(id);
+  s.nekSoon = (s.nekSoon || []).filter(x => x !== id); s.since = s.nekSince = 0; touched(s.hist, id);
+}
+
 /* The letters he starts with. Any a grown-up asked for still come by parcel. */
 export function begin(s){
   const least = s.auto === false || (s.off || []).length ? 2 : START_SET;      /* fewer, if a grown-up took some out */
@@ -348,7 +521,7 @@ export function arrival(s, anyDay = false){
   if(s.auto === false) return null;
   if(tooMuch(s) || tiredToday(s)) return null;
   if(s.since >= STUCK_AFTER) return next;
-  return s.since >= every(s) && learning(s.hist, s.set).length < NEW_AT_ONCE ? next : null;
+  return s.since >= every(s) && learning(s.hist, s.set).length + (newNek(s) ? 2 : 0) < NEW_AT_ONCE ? next : null;
 }
 /* Not another one yet, however long it has been. Never for a boy who is hardly ever asked. */
 const tooMuch = s => form(s).how === "hard" || form(s).how !== "new" && learning(s.hist, s.set).length >= MOST_NEW;
@@ -371,17 +544,37 @@ export function plan(s){
   const next = upcoming(s);
   if(!next) return !s.small || az.every(c => s.set.includes(c)) ? "Every letter is in play." : "The Alef-Beis is in play. The others come as each letter they belong to is known.";
   const it = spell(next);
+  const sign = !(s.soon || []).includes(next) && nekArrival(s, true);
+  if(sign && arrival(s, true)) return it + " comes after " + nekName(sign) + ", which is next.";
   if(arrival(s)) return it + " will be waiting the next time a game is opened.";
   if(arrival(s, true)) return it + " comes the next day of play.";
   if(s.auto === false) return "Switched off, so " + spell(next) + " only comes if you bring it.";
   if(tiredToday(s)) return it + " waits for another day, because today was enough.";
-  const busy = learning(s.hist, s.set).map(spell), late = days(STUCK_AFTER - s.since);
+  const busy = learning(s.hist, s.set).map(spell).concat((s.neks || []).filter(id => isNew(s.hist, id)).map(nekName)), late = days(STUCK_AFTER - s.since);
   if(form(s).how === "hard") return it + " is waiting, because it is hard just now. It comes when it gets easier.";
   if(tooMuch(s)) return it + " is waiting, because these are still new: " + list(busy) + ". It comes when one of those can be found by ear.";
-  if(busy.length >= NEW_AT_ONCE) return it + " is waiting, because these are still new: " + list(busy) +
+  if(learning(s.hist, s.set).length + (newNek(s) ? 2 : 0) >= NEW_AT_ONCE) return it + " is waiting, because these are still new: " + list(busy) +
     ". It comes when one of those can be found by ear, or after " + late + ".";
   const left = every(s) - s.since;
   return it + " comes after " + days(left) + (left > 1 ? ", or sooner with a lot of play." : ".");
+}
+
+/* The same for the nekudos: how he is with each he has, and when the next one comes */
+export const nekName = id => NEKUDOS.find(n => n.id === id).name.replace(/ \(.*/, "");
+export function nekPlan(s){
+  const next = askedNek(s) || nextNek(s); if(!next) return "";
+  const it = nekName(next), last = (s.neks || []).slice(-1)[0], why = nekWaits(s), n = lettersFirst(s);
+  if(s.sounds === false) return "The other nekudos wait while \u201CWith a kometz too\u201D is off.";
+  if(askedNek(s) && ready(s).length < 3) return it + " comes as soon as three letters are known with a kometz.";
+  if(nekArrival(s)) return it + " will be waiting the next time a game is opened.";
+  if(nekArrival(s, true)) return it + " comes the next day of play.";
+  if(s.auto === false) return "Switched off, so " + it + " only comes if you tap it.";
+  if(tiredToday(s)) return it + " waits for another day, because today was enough.";
+  if(form(s).how === "hard") return it + " is next. It waits, because it is hard just now.";
+  if(why === "letters") return `${it} is next. It comes when ${n} letters are known well. So far: ${lettersKnown(s)}.`;
+  if(why === "before") return `${it} is next. It comes when ${nekName(last)} is known: right again and again by how it reads, on three different days.`;
+  if(why === "slipped") return `${it} is next. It waits while ${list((s.neks || []).filter(id => id !== last && card(s.hist, id).box < SOUND).map(nekName))} ${(s.neks || []).filter(id => id !== last && card(s.hist, id).box < SOUND).length > 1 ? "are" : "is"} gone over again.`;
+  return it + " is next. It comes when fewer letters are new.";
 }
 
 /* Something to do together with the letter he is busy with, away from the screen. Hearing it is
@@ -453,7 +646,7 @@ export function shuffle(a, rnd){
 }
 
 /* Record an answer and move the letter up or down a box. */
-export function grade(hist, c, ok, round, cost = 1, gain = 1){
+export function grade(hist, c, ok, round, cost = 1, gain = 1){ c = keyOf(c);
   var a = hist[c] || (hist[c] = blank());
   a.seen = (a.seen|0) + 1;
   if(ok){ a.right = (a.right|0) + 1; a.box = Math.min(TOP_BOX, (a.box|0) + gain); }
@@ -463,7 +656,7 @@ export function grade(hist, c, ok, round, cost = 1, gain = 1){
 }
 
 /* Something he simply played with rather than was tested on still counts as a look. */
-export function touched(hist, c){
+export function touched(hist, c){ c = keyOf(c);
   var a = hist[c] || (hist[c] = blank());
   a.seen = (a.seen|0) + 1;
   return a;

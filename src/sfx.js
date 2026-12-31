@@ -142,7 +142,7 @@ export function hop(){
 export function landed(where){
   if(where === "pop"){ plop(0); splash(); }
   else if(where === "train") toot();
-  else if(where === "honey"){ plop(3); buzz(); }
+  else if(where === "honey"){ plop(3); gloop(); }
   else if(where === "blast") boing();
   else if(where === "in") sparkle();
   else clunk();
@@ -170,10 +170,19 @@ export function munch(){
   hiss(c, t, 0.06, 0.20, "bandpass", 900, .9); hiss(c, t + .07, 0.05, 0.13, "bandpass", 640, .9);
 }
 
-/* a bee going by: two wings, and no sting in it */
-export function buzz(){
+/* honey coming off the spoon: slow, round and low */
+export function gloop(){
   const c = ctx(); if(!c) return; const t = c.currentTime;
-  tone(c, t, 210, 260, 0.34, 0.045, "sawtooth"); tone(c, t + .05, 214, 236, 0.30, 0.035, "triangle");
+  tone(c, t, 230, 105, 0.20, 0.13); tone(c, t + .13, 290, 140, 0.17, 0.08);
+}
+/* the things of the Jewish year, when they are touched: a grogger rattles, a shofar gives a tekiah, a flame is lit, a dreidel hums as it goes round */
+export function toy(name){
+  const c = ctx(); if(!c) return; const t = c.currentTime;
+  if(name === "grogger") for(let i = 0; i < 16; i++) hiss(c, t + i * .085, 0.035, 0.17, "bandpass", 1500 + (i % 3) * 420, 1.6);
+  else if(name === "shofar"){ tone(c, t, 233, 236, 0.24, 0.09, "sawtooth"); tone(c, t + .20, 349, 352, 1.05, 0.10, "sawtooth"); tone(c, t + .20, 349, 354, 1.05, 0.10, "triangle"); }
+  else if(name === "dreidel"){ for(let i = 0; i < 9; i++) tone(c, t + i * .15, 330 - i * 14, 390 - i * 16, 0.17, 0.05, "triangle"); hiss(c, t + 1.4, 0.05, 0.10, "bandpass", 1700); }
+  else if(["menorah", "candles", "fire"].includes(name)) light();
+  else { hop(); sparkle(); }
 }
 /* sweets coming down, and one going in the bowl */
 export function patter(){
@@ -194,3 +203,11 @@ export function boing(){
   const c = ctx(); if(!c) return; const t = c.currentTime;
   tone(c, t, 180, 420, 0.10, 0.18, "triangle"); tone(c, t + .10, 420, 240, 0.16, 0.12, "triangle");
 }
+
+/* the tank's horn, a doorbell, a coin in the pushka, and the light that goes on in a window */
+export function honk(){ const c = ctx(); if(!c) return; const t = c.currentTime; for(const [at, d] of [[0, .11], [.16, .22]]) for(const f of [392, 494]) tone(c, t + at, f, f * .99, d, .075, "sawtooth"); }
+export function bell(n = 0){ const c = ctx(); if(!c) return; const t = c.currentTime, k = [1, 1.122, .891, 1.26][n % 4]; tone(c, t, 988 * k, 984 * k, .42, .11); tone(c, t + .15, 784 * k, 780 * k, .55, .10); }
+export function coin(){ const c = ctx(); if(!c) return; const t = c.currentTime; for(const [at, f, v] of [[0, 2350, .09], [.05, 3140, .06], [.13, 2100, .06], [.19, 2790, .04]]) tone(c, t + at, f, f * .995, .16, v, "triangle"); }
+export function glow(n = 0){ const c = ctx(); if(!c) return; const t = c.currentTime, f = 523 * Math.pow(2, [0, 2, 4, 7, 9, 12][n % 6] / 12); tone(c, t, f, f, .50, .12); tone(c, t + .09, f * 1.5, f * 1.5, .60, .07); }
+export function motor(){ const c = ctx(); if(!c) return; const t = c.currentTime; for(let i = 0; i < 9; i++) hiss(c, t + i * .10, .07, .055, "lowpass", 420 + (i % 2) * 90); }
+export function quack(){ const c = ctx(); if(!c) return; const t = c.currentTime; for(const at of [0, .17]) tone(c, t + at, 520, 330, .12, .09, "sawtooth"); }

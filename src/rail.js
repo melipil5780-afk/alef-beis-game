@@ -6,6 +6,8 @@
  */
 import { M, chain, shape, rgb, mix, dice, clamp, hsl } from "./stage.js";
 import { diggings } from "./tunnel.js";
+import { things as solids, pictured } from "./things.js";
+import { sits, stands, BOARD, onBoard } from "./art.js";
 
 /* the same five places as style.css, with some weather */
 const DAY = { sunC: [1.12, 1.02, .84], skyC: [.47, .57, .68], gndC: [.33, .36, .24] };
@@ -16,11 +18,14 @@ const PLACE = {
   night:   { sky: ["#22377c", "#5470bd", "#8fa3dc"], hill: ["#4a6ea6", "#40629a"], ground: ["#3f8574", "#2f6a60"], tree: ["#2f6d64", "#3a7f70"], bloom: ["#cfe4ff", "#c9b8f2", "#ffffff"], sunC: [.62, .72, 1.0], skyC: [.46, .52, .80], gndC: [.22, .28, .36], night: 1 },
   snow:    { sky: ["#93c6e6", "#dcedf7", "#f4f9fc"], hill: ["#e4f0f8", "#d3e4f0"], ground: ["#e9f2f9", "#cfdfec"], tree: ["#4f9583", "#5fa592"], bloom: ["#c6def0", "#d8e8f5", "#ffffff"], sunC: [.86, .82, .74], skyC: [.48, .57, .70], gndC: [.52, .57, .64], snow: 1 }
 };
-const DARK = rgb("#3b352e"), BRASS = rgb("#f3cd62"), WOOD = rgb("#8a6440"), STONE = rgb("#c3b8a4"), WHITE = [.97, .97, .96], IRON = rgb("#8b8f96");
+const DARK = rgb("#3b352e"), BRASS = rgb("#f3cd62"), WOOD = rgb("#8a6440"), STONE = rgb("#c3b8a4"), WHITE = [.97, .97, .96], IRON = rgb("#8b8f96"), CREAM = rgb("#fff8ea"), INK = rgb("#26283a");
 
 /* ---------- the parts ---------- */
 const H2 = Math.PI / 2;
 const lumpy = (seed, k = .16) => p => { const n = Math.sin(p[0] * 3.1 + seed) * Math.sin(p[1] * 3.7 + seed * 2) * Math.sin(p[2] * 3.3 + seed * 3) + .5 * Math.sin(p[0] * 6.3 + seed * 5) * Math.sin(p[1] * 5.9 + p[2] * 6.1); return p.map(v => v * (1 + n * k)); };
+/* The roof of a house: [how big, how far up, how long, which colour]. In winter the snow lies on it and the edge of the roof shows.
+   All white, it was gone against a white hill, and the chimney hung in the air */
+export const ROOF = snow => [[.40, 0, .56, "#c9573f"], ...(snow ? [[.344, .075, .50, "#cfdfeb"]] : [])];
 export const MAKE = {
   ball: () => shape.ball(12), dot: () => shape.ball(4), lump: () => shape.ball(10, lumpy(1)), cloud: () => shape.ball(9, lumpy(4, .08)),
   block: () => shape.box(1, 1, 1, .08, 1, false), soft: () => shape.box(1, 1, 1, .26, 1, false),
@@ -58,12 +63,13 @@ function wedge(){
   return out.map(([p, r, s]) => [p, s, r]);
 }
 export function railway(world, ride){
+  const thing = solids(() => st);
   let st, u = 100, kr = 3, zr = 0, G = 0, roll = 0, things = [], made = "", foot = 0, tall = 0, seenAt = new WeakMap();
   const m = n => st.mesh("rail-" + n, MAKE[n]);
   const wrap = (x, p) => { x = x % p; return (x < 0 ? x + p : x) - p / 2; };
 
   /* ---------- what stands beside the line ---------- */
-  const REACH = { parasol: .80, castle: .42, bale: .75, bush: .70, house: .45, snowman: .36, tree: .55, fir: .48 };      /* how far each one comes towards him, for its size */
+  const REACH = { parasol: .80, castle: .42, bale: .75, bush: .70, house: .45, snowman: .36, tree: .55, winter: .55 };      /* how far each one comes towards him, for its size */
   function plant(place){
     const r = dice(77 + Object.keys(PLACE).indexOf(place) * 31), c = PLACE[place], q = u * kr, F = st.F; things = [];
     /* however wide it is, all of it stays behind the train: a big umbrella on a tall phone used to poke through the letters */
@@ -72,7 +78,7 @@ export function railway(world, ride){
     const sea = c.sea;
     if(!sea){ spread(5, "hill", 4.6, 6.4, 5.2, i => ({ col: c.hill[0] })); spread(5, "hill", 2.8, 3.8, 3.1, () => ({ col: c.hill[1] })); }
     else { spread(3, "hill", 9, 10, 4.6, () => ({ col: c.hill[0] })); spread(4, "boat", 2.3, 5, .8); }
-    if(c.snow){ spread(11, "fir", .9, 2.8, st.W > st.H ? 1.2 : 1.45); spread(1, "snowman", .62, .62, .95); }
+    if(c.snow){ spread(10, "winter", .95, 2.8, st.W > st.H ? 1.15 : 1.4); spread(1, "snowman", .62, .62, .95); }
     else if(sea){ spread(4, "parasol", .5, .66, 1.05, i => ({ col: c.tree[i % 2] })); spread(2, "castle", .5, .6, .6); }
     else spread(place === "autumn" ? 11 : 9, "tree", 1.05, 2.7, st.W > st.H ? 1.15 : 1.4, i => ({ col: c.tree[i % 2] }));
     if(!sea){ spread(1, "house", .82, .86, 1.2); spread(place === "autumn" ? 2 : 0, "bale", .55, .7, .62); }
@@ -81,14 +87,15 @@ export function railway(world, ride){
     /* and none of it grows through anything else: trees stand behind the house, bushes behind the fence */
     const home = things.find(t => t.what === "house"), rail = things.find(t => t.what === "fence");
     for(const t of things){
-      const z = home && (t.what === "tree" || t.what === "fir") ? home.z + home.size * .34 + t.size * .56 : rail && t.what === "bush" ? rail.z + t.size * .72 : 0;
+      const z = home && (t.what === "tree" || t.what === "winter") ? home.z + home.size * .34 + t.size * .56 : rail && t.what === "bush" ? rail.z + t.size * .72 : 0;
       if(z > t.z){ t.z = z; t.wide = st.W * st.k(z) * 1.05 + t.size * 5; }
     }
     /* small things in the grass, never where they could stand in front of a letter */
-    const low = (n, what, size) => { for(let i = 0; i < n; i++){ let y; do y = st.H * (.56 + r() * .43); while(y > foot - tall * (what === "tuft" && r() < .4 ? .1 : .92) && y < foot + st.H * (what === "bloom" && !c.sea ? .10 : .065)); add(what, F * ((G - st.cy) / (y - st.cy) - 1), q * size * (.7 + r() * .5), { col: c.bloom[i % 3], at: (i + r()) / n }); } };
+    const low = (n, what, size) => { for(let i = 0; i < n; i++){ const r = dice(i * 13 + what.length); let y; do y = st.H * (.56 + r() * .43); while(y > foot - tall * (what === "tuft" && r() < .4 ? .1 : .92) && y < foot + st.H * (what === "bloom" && !c.sea ? .10 : .065)); add(what, F * ((G - st.cy) / (y - st.cy) - 1), q * size * (.7 + r() * .5), { col: c.bloom[i % 3], at: (i + r()) / n }); } };
     low(c.sea ? 10 : 17, "bloom", .085); if(!c.snow && !sea) low(60, "tuft", .14);
-    /* and right in front of us big ones go by, below the letters' feet */
-    if(!c.snow && !sea) for(let i = 0, n = st.W > st.H ? 22 : 13; i < n; i++){ const y = st.H * (1.012 + (i % 3) * .012), z = F * ((G - st.cy) / (y - st.cy) - 1), h = Math.max(st.H * .035, Math.min(st.H * .115, (y - (foot || st.H * .9)) * .98)) * (i % 3 === 1 ? .72 : 1); add("tall", z, h * st.k(z), { col: ["#ffc928", "#ff7fa8", "#ffffff", "#a78bfa", "#ff9d5c"][i * 3 % 5], eye: ["#7a4a22", "#ffd84d", "#ffc928", "#ffe07a", "#7a4a22"][i * 3 % 5], at: (i + r() * .55) / n }); }
+    /* and right in front of us big ones go by, below the letters' feet and whatever nekudah hangs there. Each has its own
+       dice: when the next letters are another size, the flowers don't jump about */
+    if(!c.snow && !sea) for(let i = 0, n = st.W > st.H ? 22 : 13; i < n; i++){ const r = dice(700 + i * 7), y = st.H * (1.012 + (i % 3) * .012), z = F * ((G - st.cy) / (y - st.cy) - 1), h = Math.max(st.H * .03, Math.min(st.H * .115, (y - (foot || st.H * .9)) * .88)) * (i % 3 === 1 ? .72 : 1); add("tall", z, h * st.k(z), { col: ["#ffc928", "#ff7fa8", "#ffffff", "#a78bfa", "#ff9d5c"][i * 3 % 5], eye: ["#7a4a22", "#ffd84d", "#ffc928", "#ffe07a", "#7a4a22"][i * 3 % 5], at: (i + r() * .55) / n }); }
     made = place + st.W + "x" + st.H + "/" + Math.round(foot);
   }
 
@@ -101,9 +108,10 @@ export function railway(world, ride){
       st.put(m("lump"), chain(M.at(x + s * .27, G - s * .76, o.z), M.ry(o.r * 9), M.at(0, 0, 0, s * .30)), c, { kind: 5, gloss: .05 });
     },
     bush(o, x){ const s = o.size, c = rgb(o.col); for(const [a, b, k] of [[-.55, .30, .52], [.05, .42, .66], [.62, .28, .48]]) st.put(m("lump"), M.at(x + a * s, G - b * s, o.z, k * s), c, { kind: 5, gloss: .05 }); },
-    fir(o, x){
-      const s = o.size, c = rgb(o.n > .5 ? "#4f9583" : "#5fa592"); st.put(m("trunk"), M.at(x, G, o.z, s * .13, s * .4, s * .13), WOOD, { gloss: .04 });
-      for(const [y, w, h] of [[.22, .46, .56], [.52, .37, .50], [.82, .26, .46]]){ st.put(m("cone"), M.at(x, G - y * s, o.z, w * s, h * s, w * s), c, { gloss: .05 }); st.put(m("cone"), M.at(x, G - (y + h * .36) * s, o.z, w * s * .70, h * s * .68, w * s * .70), WHITE, { gloss: .1 }); }
+    /* a round tree with snow lying on it. Pointed ones with snow on belong to somebody else's holiday */
+    winter(o, x){
+      const s = o.size, c = rgb(o.n > .5 ? "#4f9583" : "#5fa592"); st.put(m("trunk"), M.at(x, G, o.z, s * .16, s * .62, s * .16), WOOD, { gloss: .04 });
+      for(const [a, y, z, k] of [[0, .92, 0, .44], [-.26, .72, -.08, .29], [.27, .76, 0, .30]]){ st.put(m("lump"), chain(M.at(x + a * s, G - y * s, o.z + z * s), M.ry((o.n + a) * 6), M.at(0, 0, 0, s * k)), c, { kind: 5, gloss: .05 }); st.put(m("lump"), chain(M.at(x + a * s, G - (y + k * .46) * s, o.z + (z - .05) * s), M.ry((o.r + a) * 6), M.at(0, 0, 0, s * k * .84, s * k * .62, s * k * .84)), WHITE, { gloss: .1 }); }
     },
     snowman(o, x){
       const s = o.size; for(const [y, k] of [[.27, .33], [.70, .24], [1.02, .17]]) st.put(m("ball"), M.at(x, G - y * s, o.z, k * s), WHITE, { gloss: .12 });
@@ -113,9 +121,9 @@ export function railway(world, ride){
       st.put(m("tyre"), M.at(x, G - 1.14 * s, o.z, .20 * s, .10 * s, .20 * s), rgb("#3d7fa8")); st.put(m("ball"), M.at(x, G - 1.17 * s, o.z, .15 * s, .13 * s, .15 * s), rgb("#3d7fa8")); st.put(m("dot"), M.at(x, G - 1.32 * s, o.z, .045 * s), WHITE);
     },
     house(o, x, P){
-      const s = o.size, wall = rgb(P.night ? "#d8c9b4" : "#fbf0dc"), roof = P.snow ? WHITE : rgb("#c9573f"), pane = P.night || P.snow ? rgb("#ffd873") : rgb("#9fd3ea"), lit = P.night ? 1 : P.snow ? .6 : 0;
+      const s = o.size, wall = rgb(P.night ? "#d8c9b4" : "#fbf0dc"), pane = P.night || P.snow ? rgb("#ffd873") : rgb("#9fd3ea"), lit = P.night ? 1 : P.snow ? .6 : 0;
       st.put(m("block"), M.at(x, G - s * .30, o.z, s * .95, s * .62, s * .6), wall, { gloss: .03 });
-      st.put(m("gable"), chain(M.at(x, G - s * .60, o.z), M.ry(H2), M.at(0, 0, 0, s * .40, s * .40, s * .56)), roof, { gloss: .05 });
+      for(const [k, up, len, c] of ROOF(P.snow)) st.put(m("gable"), chain(M.at(x, G - s * (.60 + up), o.z), M.ry(H2), M.at(0, 0, 0, s * k, s * k, s * len)), rgb(c), { gloss: .05 });
       st.put(m("block"), M.at(x + s * .27, G - s * .90, o.z + s * .05, s * .13, s * .34, s * .13), rgb("#b98a6a"));
       st.put(m("block"), M.at(x, G - s * .19, o.z - s * .30, s * .19, s * .38, s * .05), rgb("#3d7fa8"), { gloss: .3 });
       for(const e of [-.29, .29]){ st.put(m("block"), M.at(x + e * s, G - s * .34, o.z - s * .295, s * .22, s * .22, s * .04), WHITE); st.put(m("block"), M.at(x + e * s, G - s * .34, o.z - s * .312, s * .165, s * .165, s * .03), pane, { gloss: .6, glow: lit }); }
@@ -160,9 +168,13 @@ export function railway(world, ride){
     st.put(m("tub"), p(50, 23), c, { gloss: .55, glow: lit * .2 });
     st.put(m("brim"), p(50, 4), want ? mix(c, [1, .86, .25], .75 + .25 * Math.sin(st.t * 5)) : mix(c, [1, 1, 1], .34), { gloss: .5, glow: lit });
     st.put(m("well"), p(50, .5), mix(c, [0, 0, 0], .62), { gloss: 0 });
-    for(const x of [26, 74]) for(const z of [-22, 22]) wheel(X + x * sx, Y + 49 * sy, zr + D + z * sx, 12 * sx, turn / (12 * sx));
-    const ch = el.getAttribute("aria-label").slice(-1), unit = .42 * sx;
-    st.stamp(ch, X + 50 * sx, Y + 25.5 * sy, zr - 1.2 * sx, unit, WHITE, 6);
+    const ch = el.getAttribute("aria-label").replace("Wagon ", ""), nek = ch.length > 1, b = BOARD, out = nek ? b.wheel : 24;
+    for(const x of [50 - out, 50 + out]) for(const z of [-22, 22]) wheel(X + x * sx, Y + 49 * sy, zr + D + z * sx, 12 * sx, turn / (12 * sx));
+    if(nek){      /* its board hangs in front of all that. See wagonSvg in train.js */
+      const at = (z, w, h, deep) => M.at(X + b.x * sx, Y + b.y * sy, zr + D + z * sx, w * sx, h * sy, deep * sx);
+      st.put(m("pane"), at(-28, b.w + 3, b.h + 3, 3), mix(c, [0, 0, 0], .34), { gloss: .4 }); st.put(m("pane"), at(-30, b.w - 1.5, b.h - 1.5, 3.4), CREAM, { gloss: .2, glow: .16 + lit * .3 });
+      st.board(ch, X + b.x * sx, Y + b.y * sy, zr + D - 32.4 * sx, sx, sy, sits(ch, onBoard(ch)), INK, 5);
+    } else st.stamp(ch, X + 50 * sx, Y + 25.5 * sy, zr - 1.2 * sx, .42 * sx, WHITE, 6);
     if(want) for(let i = 0; i < 7; i++){ const a = st.t * 1.1 + i * .9; st.puff(X + (50 + Math.cos(a) * 58) * sx, Y + (18 + Math.sin(a * 1.3) * 34) * sy, zr - 4 * sx, (8 + 4 * Math.sin(st.t * 4 + i)) * sx, [1, .97, .7], 1, 3); }
     const f = el.querySelector(".seat .friend"); if(f) st.friend(f, zr + D);
   }
@@ -213,7 +225,7 @@ export function railway(world, ride){
       const t = st.rect(train), turn = roll + t.x * kr;
       for(const el of train.children) el.classList.contains("engine") ? engine(el, turn, P) : wagon(el, turn);
       /* what she has just said it is for, over its head */
-      for(const p of world.querySelectorAll(".treat .pic")){ const r = st.rect(p), im = p.querySelector("svg"), d = im ? st.drawing("w" + p.innerHTML.length + p.textContent, im.innerHTML, "-30 -24 160 140") : st.emoji(p.textContent); if(r.w > 2) st.picture(d, st.wx(r.cx, 0), st.wy(r.cy, 0), 0, r.w / 100, true, 1, true); }
+      for(const p of world.querySelectorAll(".treat .pic")) pictured(st, thing, p, 0);
     }
   }
   function puffs(){
@@ -233,7 +245,7 @@ export function railway(world, ride){
       if(first) u = first.offsetWidth || u;
       st.F = Math.hypot(W, H) * .60; st.cx = W * .5 + Math.sin(st.t * .23) * W * .02 * (st.calm ? 0 : 1); st.cy = H * .275; G = H * 1.04;
       kr = (G - st.cy) / (rail - st.cy + u * .055); zr = (kr - 1) * st.F;
-      const wait = world.querySelector(".waiting"); if(wait){ foot = wait.offsetTop + wait.offsetHeight * .97; tall = wait.offsetHeight; }
+      const wait = world.querySelector(".waiting"); if(wait){ foot = wait.offsetTop + wait.offsetHeight; tall = wait.offsetHeight; }
       if(made !== world.dataset.place + W + "x" + H + "/" + Math.round(foot)) plant(world.dataset.place in PLACE ? world.dataset.place : "meadow");
       roll += ride.rate() * ride.speed() * ride.fast() * kr * dt;
 
@@ -255,7 +267,7 @@ export function railway(world, ride){
       riders(P);
       const seat = zr + 23 / 100 * u * kr;
       for(const el of world.querySelectorAll(".waiting")){
-        const y = Math.min(H * 1.02, el.offsetTop + el.offsetHeight * .97), z0 = st.F * Math.max(.02, (G - st.cy) / (y - st.cy) - 1);
+        const y = Math.min(H * 1.02, el.offsetTop + el.offsetHeight * stands(el.firstElementChild?.dataset.ch || "א")), z0 = st.F * Math.max(.02, (G - st.cy) / (y - st.cy) - 1);
         const a = el.style.zIndex && el.getAnimations ? el.getAnimations().find(a => a.effect && a.effect.getComputedTiming().duration === 720) : null, p = a ? a.effect.getComputedTiming().progress || 0 : 0;
         const f = el.firstElementChild; if(f) st.friend(f, z0 + (seat - z0) * p, a ? {} : { on: G });
         if(el.classList.contains("called")){       /* this one: a light behind it */
@@ -277,9 +289,11 @@ export function railway(world, ride){
       for(const el of world.querySelectorAll(".rain")){ const r = st.rect(el), z = zr + st.F * .5, k = st.k(z), o = age(el); if(o.y == null) o.y = r.y; if(r.y > o.y + 2) st.puff(st.wx(r.cx, z), st.wy(r.cy, z), z, 4.2 * k, rgb("#6fb9e4"), .9, 2, 2.3); }
       const hill = world.querySelector(".tunnel"); if(hill) tunnel(hill, P);
 
-      if(P.snow && !st.calm) for(let i = 0; i < 70; i++){ const q = dice(i + 3), z = st.F * (.1 + q() * 4), k = st.k(z), wide = W * k * 1.1, fall = H * k * .9; const y = ((q() + st.t * (.07 + q() * .04)) % 1) * fall; st.puff(st.cx + wrap(q() * wide - roll + Math.sin(st.t * .9 + i) * 20 * k, wide), st.wy(0, z) + y, z, (1.6 + q() * 2.2) * Math.sqrt(k) * 1.5, [1, 1, 1], .95, 2); }
-      if(P.night) for(let i = 0; i < 16; i++){ const q = dice(i + 9), z = zr * (.5 + q() * 1.4), k = st.k(z), wide = W * k * 1.1; st.puff(st.cx + wrap(q() * wide - roll + Math.sin(st.t * .5 + i) * 60 * k, wide), G - u * kr * (.15 + q() * .8 + .12 * Math.sin(st.t * .8 + i * 2)), z, 9 * k, [1, .92, .5], .5 + .45 * Math.sin(st.t * 1.4 + i * 1.7), 3); }
-      if(world.dataset.place === "autumn" && !st.calm) for(let i = 0; i < 22; i++){ const q = dice(i + 21), z = st.F * (.6 + q() * 3), k = st.k(z), wide = W * k * 1.1, y = ((q() + st.t * (.06 + q() * .04)) % 1) * (G - st.wy(0, z)); st.put(m("dot"), chain(M.at(st.cx + wrap(q() * wide - roll + Math.sin(st.t + i) * 40 * k, wide), st.wy(0, z) + y, z), M.rx(st.t * 1.3 + i), M.rz(st.t + i * 2), M.at(0, 0, 0, 5.5 * k, 1 * k, 3.6 * k)), rgb(P.tree[i % 2]), { gloss: .05, cast: false }); }
+      /* snow, fireflies and leaves keep behind the train, never in front of a letter: beside one, a flake is a dot too many */
+      const past = zr + u * kr * .7;
+      if(P.snow && !st.calm) for(let i = 0; i < 70; i++){ const q = dice(i + 3), z = past + st.F * q() * 4, k = st.k(z), wide = W * k * 1.1, fall = H * k * .9; const y = ((q() + st.t * (.07 + q() * .04)) % 1) * fall; st.puff(st.cx + wrap(q() * wide - roll + Math.sin(st.t * .9 + i) * 20 * k, wide), st.wy(0, z) + y, z, (1.6 + q() * 2.2) * Math.sqrt(k) * 1.5, [1, 1, 1], .95, 2); }
+      if(P.night) for(let i = 0; i < 16; i++){ const q = dice(i + 9), z = past + zr * q(), k = st.k(z), wide = W * k * 1.1; st.puff(st.cx + wrap(q() * wide - roll + Math.sin(st.t * .5 + i) * 60 * k, wide), G - u * kr * (.15 + q() * .8 + .12 * Math.sin(st.t * .8 + i * 2)), z, 9 * k, [1, .92, .5], .5 + .45 * Math.sin(st.t * 1.4 + i * 1.7), 3); }
+      if(world.dataset.place === "autumn" && !st.calm) for(let i = 0; i < 22; i++){ const q = dice(i + 21), z = past + st.F * q() * 3, k = st.k(z), wide = W * k * 1.1, y = ((q() + st.t * (.06 + q() * .04)) % 1) * (G - st.wy(0, z)); st.put(m("dot"), chain(M.at(st.cx + wrap(q() * wide - roll + Math.sin(st.t + i) * 40 * k, wide), st.wy(0, z) + y, z), M.rx(st.t * 1.3 + i), M.rz(st.t + i * 2), M.at(0, 0, 0, 5.5 * k, 1 * k, 3.6 * k)), rgb(P.tree[i % 2]), { gloss: .05, cast: false }); }
     }
   };
 }
