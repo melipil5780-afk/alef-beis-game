@@ -175,7 +175,7 @@ app.roundOver = game => {
   P.finished(s.path, game, s.choose, shut(s)); app.save();
   const go = () => { arriving = { walk: true, seen: s.choose < all ? [...seen.places, seen.back] : null }; home(); if(!app.reduced) iris(innerWidth / 2, innerHeight / 2); };
   if(app.reduced) return go();
-  const here = playing; iris(innerWidth / 2, innerHeight / 2, true); setTimeout(() => { if(playing === here && app.current === game) go(); else document.querySelector(".iris")?.remove(); }, 230);
+  const here = playing; iris(innerWidth / 2, innerHeight / 2, true); setTimeout(() => { if(playing === here && app.current === game) go(); else document.querySelector(".iris")?.remove(); }, SHUT);
 };
 pal.addEventListener("pointerdown", e => { e.preventDefault(); const c = pal.querySelector(".friend")?.dataset.ch, r = pal.getBoundingClientRect(); land && land.hop && land.hop(); if(!host.classList.contains("real")) jiggle(pal.querySelector(".friend"), app.reduced); if(e.clientX < r.left - 4) S.honk(); else S.hop(); V.label(c); });      /* the engine toots, and he hears whose train it is */
 
@@ -327,7 +327,7 @@ app.front = front; app.wake = wake; app.countToday = countToday;
 app.trip = (row, r) => { V.hush(); town.leave(); countToday(); sitting = true; playing = "tank"; games.tank.enter(row); if(!app.reduced && r) iris(r.left + r.width / 2, r.top + r.height / 2); };
 app.tripOver = came => {
   const go = () => { games.tank.leave(); playing = null; app.save(); if(asleep()){ arriving = { walk: true, seen: null }; app.show("home"); } else town.enter(came); if(!app.reduced) iris(innerWidth / 2, innerHeight / 2); };
-  if(app.reduced) return go(); iris(innerWidth / 2, innerHeight / 2, true); setTimeout(() => { if(playing === "tank" && app.current === "tank") go(); else document.querySelector(".iris")?.remove(); }, 230);
+  if(app.reduced) return go(); iris(innerWidth / 2, innerHeight / 2, true); setTimeout(() => { if(playing === "tank" && app.current === "tank") go(); else document.querySelector(".iris")?.remove(); }, SHUT);
 };
 app.park = () => { V.hush(); arriving = { walk: false }; app.show("home"); if(!app.reduced) iris(innerWidth * .2, innerHeight * .9); };
 $("#toTown").addEventListener("click", () => { if(app.who !== "big" || asleep()) return; V.hush(); S.honk(); town.enter(); if(!app.reduced) iris(40, 40); });
@@ -338,9 +338,10 @@ for(const b of document.querySelectorAll("#who [data-who]")) b.addEventListener(
 
 /* Into a game through a circle that opens from the place he tapped. The game is
    already there and already listening: this only lies on top, and touches go through it. */
+const SHUT = 290;       /* it takes .24 s to close, and a blink more: building the next page holds everything still for a moment, and by then all of it must be green */
 function iris(x, y, shut){
   document.querySelector(".iris")?.remove();
-  const i = document.createElement("i"); i.className = shut ? "iris shut" : "iris"; i.style.left = x + "px"; i.style.top = y + "px";
+  const i = document.createElement("i"); i.className = shut ? "iris shut" : "iris"; i.style.left = x + "px"; i.style.top = y + "px"; i.style.setProperty("--all", 2 * Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))) + "px");
   if(!shut) i.addEventListener("animationend", () => i.remove()); document.body.append(i);
 }
 
@@ -354,11 +355,12 @@ for(const btn of document.querySelectorAll("[data-game]")){
     if(performance.now() < openFrom) return;
     if(leaping) return;                      /* the sheep is on its way: the first place he tapped wins */
     const game = btn.dataset.game, r = btn.getBoundingClientRect(), here = land;
-    const go = () => { leaping = 0; if(app.current !== "home" || here !== land) return; open(game); if(!app.reduced) iris(r.left + r.width / 2, r.top + r.height / 2); };
+    const go = () => { leaping = 0; if(app.current !== "home" || here !== land) return void document.querySelector(".iris.shut")?.remove(); open(game); if(!app.reduced) iris(r.left + r.width / 2, r.top + r.height / 2); };
     const wait = land ? land.leap(game) : 0;
     if(!wait) return go();
     V.hush(); Tune.want(false); if(pal.hidden) S.hop(); else { if(game !== "train") S.honk(); drives(.9, 60); setTimeout(S.hop, wait.hit - 340); }
     setTimeout(() => S.landed(game), wait.hit); leaping = setTimeout(go, wait.all);
+    if(!app.reduced) setTimeout(() => { if(leaping && app.current === "home" && here === land) iris(r.left + r.width / 2, r.top + r.height / 2, true); }, wait.all - SHUT);
   });
   btn.addEventListener("pointerdown", () => btn.classList.add("down"));
   for(const e of ["pointerup", "pointercancel", "pointerleave"]) btn.addEventListener(e, () => btn.classList.remove("down"));
@@ -580,8 +582,9 @@ const start = $("#start"), go = $("#go");
 let hello = null, going = 0, met = null;
 function title(){
   app.current = "start"; Tune.want(true); start.hidden = false; $(".hello").innerHTML = [["א", 28], ["\uFB31", 205], ["ג", 145]].map(([c, h]) => `<i>${friend(c, h)}</i>`).join("");      /* the three who are there without 3D. With it, open.js has its own */
-  if(!app.state.flat){ start.classList.add("soon"); setTimeout(() => start.classList.remove("soon"), 2000); }
   pack = real(app, "start", start, app.hello = hello = opening(start));
+  /* "soon": only its sky and grass, till it is drawn. The simple picture is for where it can't be, or if it takes for ever */
+  const simple = () => start.classList.remove("soon"); if(app.state.flat) simple(); else { makeStage().then(simple); setTimeout(simple, 8000); }
 }
 go.addEventListener("click", () => {
   if(going) return;
@@ -604,7 +607,7 @@ go.addEventListener("click", () => {
   }
   if(!wait) return enter();
   setTimeout(() => S.landed("in"), 60);
-  setTimeout(() => iris(r.left + r.width / 2, r.top + r.width / 2, true), wait - 240);
+  setTimeout(() => iris(r.left + r.width / 2, r.top + r.width / 2, true), wait - SHUT);
   going = setTimeout(enter, wait);
 });
 go.addEventListener("pointerdown", () => go.classList.add("down"));
@@ -642,10 +645,17 @@ if("serviceWorker" in navigator){
        be an old one */
     navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {});
   } else {
-    const had = navigator.serviceWorker.controller;
-    navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if(had && !playing && panel.hidden) location.reload();       /* a new version, and he is not in a game */
-    });
+    /* A new version has come. He must never see the page jump: while he is only looking at the opening it fades into its own sky, and
+       comes back as the new one. Anywhere else it waits until the tablet is put away, or until the next time it is opened */
+    const had = navigator.serviceWorker.controller; let newer = false;
+    const change = () => {
+      if(!newer || playing || !panel.hidden) return;
+      if(document.hidden) return location.reload();
+      if(app.current !== "start" || start.hidden || going || start.classList.contains("leaving")) return;
+      start.classList.add("leaving"); setTimeout(() => location.reload(), 300);
+    };
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if(had){ newer = true; change(); } });
+    document.addEventListener("visibilitychange", () => { if(document.hidden) change(); });
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(() => {});
     });

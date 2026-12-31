@@ -27,16 +27,24 @@ export function clip(name){
   return a;
 }
 
-function decode(name){
-  if(decoded.has(name)) return;
-  const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-  if(!Off || !window.fetch) return;
+const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext, READS = !!(Off && window.fetch), SOUNDS = READS && !!(window.AudioContext || window.webkitAudioContext);
+/* What she is about to say is read in at once. What she may say later (warm) goes three at a time, and whatever is wanted
+   sooner goes in front: all sixty together, with an <audio> for each of them, held an iPhone up for half a second at a
+   time, just as the letters of the title were coming down and when he pressed play (31 December 2026). */
+const later = []; let reading = 0;
+function decode(name, whenever = false){
+  if(!READS) return;
+  if(decoded.has(name)){ const i = whenever ? -1 : later.indexOf(name); if(i >= 0){ later.splice(i, 1); read(name); } return; }
   decoded.set(name, null);
-  fetch("clips/" + name + ".mp3")
+  if(whenever){ later.push(name); more(); } else read(name);
+}
+function more(){ while(reading < 3 && later.length){ reading++; read(later.shift()).then(() => { reading--; more(); }); } }
+function read(name){
+  return fetch("clips/" + name + ".mp3")
     .then(r => { if(!r.ok) throw 0; return r.arrayBuffer(); })
     .then(b => new Off(1, 1, 44100).decodeAudioData(b))
-    .then(buf => decoded.set(name, buf))
-    .catch(() => decoded.delete(name));          /* try again another time */
+    .then(buf => { decoded.set(name, buf); })
+    .catch(() => { decoded.delete(name); });          /* try again another time */
 }
 
 /* Waits for one that is on its way, but not for long. Nothing, if it didn't come */
@@ -44,7 +52,7 @@ async function arrives(name, ms){ const t = performance.now(); while(decoded.get
 
 /* Have these in memory before they are wanted. The opening line comes with the very first
    tap: read beforehand, it goes through the same player as the music and starts at once. */
-export const ready = (...names) => names.filter(Boolean).forEach(decode);
+export const ready = (...names) => names.filter(Boolean).forEach(n => decode(n));
 
 /* Called on every finished tap, anywhere. Cheap once things are running. */
 let primed = false;
@@ -151,8 +159,8 @@ export function play(asked){
        be refused, so she waits for it a moment rather than say nothing */
     if(c && buf) return void Promise.race([c.resume().catch(() => {}), wait(500)]).then(() => { if(over) return; if(c.state === "running") go(); else element(); });
     /* it is still being read in: a moment, and it is here. An iPhone refuses the <audio> unless he has lifted his finger that very
-       moment, so the first time in a day she stood at the pushka and said nothing */
-    if(c && c.state === "running" && buf === null) return void arrives(name, 500).then(b => { if(over) return; buf = b; if(b && c.state === "running") go(); else element(); });
+       moment, so the first time in a day she stood at the pushka and said nothing. On a slow line it may take longer, and then she is late rather than silent */
+    if(c && c.state === "running" && buf === null) return void arrives(name, 4000).then(b => { if(over) return; buf = b; if(b && c.state === "running") go(); else element(); });
     element();
     function element(){
     const a = clip(name);
@@ -324,7 +332,7 @@ export function warm(set, neks = []){
                           []);
   for(const c of set) names.push(letterClip(c), kometzClip(c), wordClip(c), englishClip(c), ...neks.filter(id => id !== "kometz" && takes(c, id)).map(id => readClip(withNek(c, id))));
   for(const id of ["kometz", ...neks]) names.push(nekClip(id));
-  for(const n of names){ if(!n) continue; decode(n); clip(n); }
+  for(const n of names) if(n){ decode(n, true); if(!SOUNDS) clip(n); }      /* an <audio> for each only where nothing else can play */
 }
 
 /* Praise. Every recording but one names what he DID ("You found it!").
