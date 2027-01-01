@@ -6,7 +6,13 @@
  * among the stars. That is how reading is taught here: the nekudah, the letter, and the two
  * of them together.
  *
- * Given to another letter, that one says who it is and the kometz bounces back to him. What
+ * How she asks goes by where he is with that letter, as in the bubbles and on the tank: by its name, and once he is learning
+ * it with its kometz, "Kometz Beis, bo". Then he has to make that himself, out of the kometz in his hand and the right letter.
+ * (Until 1 January 2027 she always asked by its name here. So on that step nothing he did counted, and a child who only ever
+ * wanted the siddur never knew one letter: node tools/pretend.mjs likes.)
+ *
+ * Given to another letter, that one says who it is and the kometz bounces back to him. If she had asked for "Kometz Beis, bo"
+ * it stays there as long as it takes her to read what he has made, "Kometz Gimmel, go", and then it falls off. What
  * counts as an answer is in ask.js, the same as in the bubbles and the train.
  *
  * The very first time, the kometz says who it is, by itself, before it goes to any letter. And only letters he already
@@ -32,7 +38,7 @@ const KOMETZ = `<svg viewBox="0 0 100 80"><g fill="#3b2a86" stroke="#fff" stroke
 
 export function makeBlast(app){
   const world = app.$("#blast");
-  let life = 0, phase = "", pads = [], neks = [], many = false /* several nekudos, one letter */, target = null, last = null, round = 0, sound = false, asks = 0, idle = 0, raf = 0, held = null, been = [], fair = false, counts = true;
+  let life = 0, phase = "", pads = [], neks = [], many = false /* several nekudos, one letter */, target = null, last = null, round = 0, sound = false, asks = 0, idle = 0, raf = 0, held = null, been = [], fair = false;
   const q = makeAsk(app, V.mayStop), sky = { up: 0, want: 0, from: 0, t0: 0, ms: 1 };      /* up: 0 on the grass, 1 among the stars */
   const nekAt = e => neks.find(n => n.el === e);
 
@@ -73,9 +79,7 @@ export function makeBlast(app){
     await V.wait(app.reduced ? 100 : 850); if(me !== life) return;
     if(!read && !s.kometz){ await meet(me); if(me !== life) return; }
     phase = "ask"; S.boing();
-    /* she asks by name: the kometz is what he is about to give it. So it can't count for a letter
-       whose kometz he is on, the same as on the train */
-    counts = read || !(sound && L.card(s.hist, target).box < L.APART); q.start(target, read ? sound : false, fair && counts, it.group.length); askFor(); nudge();
+    q.start(target, sound, fair, it.group.length); askFor(); nudge();
   }
   /* "Kometz." The very first time it comes down big, to the middle, and the letters look up at it. She says who it is, and he may say
      it too, and then it is his to give. If she couldn't be heard, because somebody had put the tablet down, it comes again next time */
@@ -132,22 +136,26 @@ export function makeBlast(app){
     if(phase !== "ask"){ jiggle(p.el.firstChild, app.reduced); if(!V.label(p.ch)) S.drop(); return; }
     const me = life, how = q.tap(p.ch); nudge();
     if(how === "early"){ back(); jiggle(p.el.firstChild, app.reduced); if(!q.heard && !V.talking()) askFor(); return; }
+    if(how === "wrong" && q.sound && neks[0]) return makes(p, neks[0], p.ch + KOMETZ_);
     if(how !== "right"){
       back(); S.boing(); jiggle(p.el.firstChild, app.reduced); const mine = ++asks;
       await V.say(V.letterClip(p.ch)); await V.wait(500); await V.done(); if(me === life && phase === "ask" && mine === asks && !document.hidden) askFor(); return;
     }
     launch(p, neks[0]);
   }
-  /* One of several nekudos, for the one letter there is. Whichever it is goes under it, and it reads that way:
-     only with the one she asked for does it go up */
   /* what hangs under it has to clear the pad, and at once: this is when he is to look at it */
   const wears = (p, c) => { const up = below(c) ? 5 : 0; p.el.style.transform = up ? `translateY(${-up}%)` : ""; return up; };
+  /* One of several nekudos, for the one letter there is. Whichever it is goes under it, and it reads that way:
+     only with the one she asked for does it go up */
   async function offer(p, n){
     const c = withNek(p.ch, n.id); if(phase !== "ask"){ back(n); jiggle(n.el.firstChild, app.reduced); return; }
     const me = life, how = q.tap(c); nudge();
     if(how === "early" || how === "told"){ back(n); jiggle(n.el.firstChild, app.reduced); if(how === "told"){ const mine = ++asks; await V.say(V.nekClip(n.id)); await V.wait(400); await V.done(); if(me === life && phase === "ask" && mine === asks && !document.hidden) askFor(); } else if(!q.heard && !V.talking()) askFor(); return; }
-    if(how === "right") return launch(p, n);
-    phase = "try"; const mine = ++asks, f = p.el.firstChild, still = () => me === life && phase === "try" && mine === asks; for(const x of neks) x.el.classList.remove("called");
+    return how === "right" ? launch(p, n) : makes(p, n, c);
+  }
+  /* The wrong one. It goes there all the same, and he sees and hears what he has made */
+  async function makes(p, n, c){
+    const me = life; phase = "try"; const mine = ++asks, f = p.el.firstChild, still = () => me === life && phase === "try" && mine === asks; for(const x of neks) x.el.classList.remove("called");
     const a = await goes(p, n); if(!still()) return; n.el.style.visibility = "hidden"; point(f, c, true); wears(p, c); S.boing(); jiggle(f, app.reduced);
     await V.say(() => { follow(f, c, { reduced: app.reduced }); }, ...V.spoken(c)); await V.wait(350); if(!still()) return;
     /* and it falls off again */
@@ -157,7 +165,7 @@ export function makeBlast(app){
 
   /* ---------- up ---------- */
   async function launch(p, n){
-    const me = life, s = app.state, here = () => me === life; phase = "go"; clearTimeout(idle); last = target; const lit = many ? target : p.ch + KOMETZ_, says = many ? V.spoken(target) : [V.kometzClip(p.ch) || V.letterClip(p.ch)]; if(!counts) L.helped(s, p.ch); s.round++; app.save(); for(const x of pads) x.el.classList.remove("called");
+    const me = life, s = app.state, here = () => me === life; phase = "go"; clearTimeout(idle); last = target; const lit = many ? target : p.ch + KOMETZ_, says = many ? V.spoken(target) : [V.kometzClip(p.ch) || V.letterClip(p.ch)]; if(!many) L.told(s, p.ch); s.round++; app.save(); for(const x of pads) x.el.classList.remove("called");
     V.hush(); V.keep(900);          /* the others only wobble now: one he touched began to say its name and was cut off */
     /* the kometz goes under it, and it is one with the letter from then on */
     await goes(p, n); if(!here()) return;

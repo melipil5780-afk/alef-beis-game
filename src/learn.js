@@ -181,6 +181,10 @@ export const joins = s => { const l = withNekudos(s.set).filter(c => card(s.hist
    came on his very first day */
 export const SEVERAL = 3;
 export const several = s => { const l = joins(s); return !!l && (s.set.length >= START_SET || s.auto === false || !upcoming(s)) && l.length >= Math.min(SEVERAL, withNekudos(s.set).length); };
+/* Has he letters to learn that the siddur can't help him with? The ones he doesn't find by ear yet, and the five that end a word */
+export const elsewhere = s => { const here = joins(s) || []; return s.set.some(c => !here.includes(c) && card(s.hist, c).box < KNOWN); };
+/* She has read it to him with its kometz, whether or not it was the turn for it: in the siddur she always does */
+export const told = (s, c) => { const a = s.hist[c]; if(a && a.read === 0) a.read = a.seen; };
 /* The letters to put next to it: at most choices() of them in all. Ones that read the same
    with a kometz (tes and tof) are never up together when she asks that way. Before he is ready
    to tell lookalikes apart those keep away, and so do names that sound alike (beis, veis).
@@ -342,6 +346,7 @@ function resting(s, c, ok){
    knowing: it moves nothing up and nothing down, and he is asked again another time. */
 export function helped(s, c){
   const a = touched(s.hist, c);
+  if(a.times && a.met !== s.lastDay) a.times = 0;      /* a new day: a nekudah is counted from the beginning (owing) */
   a.last = s.round; a.met = s.lastDay; played(s);
   return a;
 }
@@ -455,10 +460,21 @@ export const turnOf = (s, n) => { const have = neksOf(s); return n % 2 ? have[(n
 /* letters that are solid enough to put any nekudah under */
 export const ready = s => s.set.filter(c => !ENDS.includes(c) && card(s.hist, c).box >= SOUND);
 const pickFrom = (list, rnd) => list[Math.floor(rnd() * list.length)];
-/* Is this question about a nekudah? Every other one while one is new, one in three after that, and none while he is tired */
+/* Is this question about a nekudah? Every other one while one is new, one in three after that, and none while he is tired.
+
+   And every other one until the nekudah he is learning now has come up DAILY times that day, in whichever game he plays. Half of
+   those are about that one; in the other half it stands there as a wrong one, so always taking the newest gains nobody anything.
+   In ten minutes of bubbles he is asked some ninety things, and it came up often enough by itself. On the tank, where most of the
+   time goes into driving and the mitzvah, nine of his answers count, and one of them was about it. So a child who only ever wants
+   the tank needed 154 days for all nine, where the bubbles take 56: now it is 125, and 65 instead of 85 for one who plays everything.
+   Nobody gets the next one before he knows the last. A slow child's last letters come one to three days later for it, and his last
+   nekudah a week to ten days sooner; with three questions out of four about a nekudah it held up the letters for a month
+   (node tools/pretend.mjs likes, forget; 1 January 2027) */
+export const DAILY = 4;
+const owing = s => { const id = (s.neks || [])[(s.neks || []).length - 1], a = s.hist[id] || {}; return !!id && !knowsNek(s, id) && (a.met === s.lastDay ? a.times | 0 : 0) < DAILY; };
 function nekTurn(s, rnd){
   if(!(s.neks || []).length || tired(s) || s.sounds === false || ready(s).length < 3) return false;
-  return rnd() < (s.neks.some(id => isNew(s.hist, id)) ? .5 : .34);
+  return rnd() < (owing(s) || s.neks.some(id => isNew(s.hist, id)) ? .5 : .34);
 }
 /* "Which one is ba?": { ch: the reading, sound: true for the whole of it and "only" for how it reads, group }.
    `same`: all of them the one letter, each with another nekudah (the siddur) */
@@ -466,7 +482,7 @@ export function reading(s, last = null, rnd = Math.random, { id = null, letters 
   const have = neksOf(s), box = x => card(s.hist, x).box;
   if(!id){      /* the newest most of all, and otherwise whichever has waited longest */
     const newest = have[have.length - 1], rest = have.slice(0, -1).sort((a, b) => overdue(s.hist, b, s.round) - overdue(s.hist, a, s.round));
-    id = isNew(s.hist, newest) ? rnd() < .75 ? newest : rest[0] : rnd() < .4 ? newest : rest[0];
+    id = rnd() < (isNew(s.hist, newest) ? .75 : owing(s) ? .5 : .4) ? newest : rest[0];
   }
   const known = letters.filter(c => takes(c, id)), was = last && bare(last), free = known.filter(c => c !== was && !clash(c, was)), open = free.length ? free : known;
   /* mostly a letter he hasn't read with this one yet, so that in the end he has read every letter with every nekudah */
@@ -501,7 +517,7 @@ function answerNek(s, c, ok, n, tapped){
   const id = nekOf(c), was = card(s.hist, id).box, only = byReading(s, id);
   if(!ok && tapped && tapped.length > 1 && nekOf(tapped) === id && bare(tapped) !== bare(c)){ touched(s.hist, id).last = s.round; return answer(s, bare(c), false, n, bare(tapped)); }
   if(!ok && tapped && tapped.length > 1 && nekOf(tapped) !== id) mistook(s, nekOf(tapped));
-  firstToday(s, id, ok, n);
+  const again = !!s.lastDay && (s.hist[id] || {}).met === s.lastDay; firstToday(s, id, ok, n); s.hist[id].times = again ? (s.hist[id].times | 0) + 1 : 1;      /* how often today */
   const half = ok && was >= EAR && n <= 2 && !(s.hist[id] || {}).half, a = grade(s.hist, id, ok, s.round, 2, half ? 0 : 1);
   a.half = half ? 1 : 0;
   if(ok && was >= EAR && s.lastDay && a.on !== s.lastDay){ a.on = s.lastDay; a.days = (a.days | 0) + 1; }
@@ -637,8 +653,11 @@ export function plan(s){
 /* ---------- has he got there? ----------
  * The road has two ends: every letter is his, and later every nekudah as well. That night, under the tree, it is a siyum (sleep() in
  * app.js), once for the letters and once for the nekudos. `s.siyum` has the ones there have been. */
+/* One that ends a word, or has a dot, and hasn't come because the letter it belongs to isn't known well enough just now. Nothing is upcoming
+   then, and until 1 January 2027 the siyum could be four days before his last letter */
+const awaited = s => !!s.small && az.some(c => !s.set.includes(c) && !(s.off || []).includes(c) && !(s.missing || []).includes(c));
 export function siyum(s){
-  const been = s.siyum || []; if(!been.includes("letters")) return AZ.every(c => s.set.includes(c)) && !upcoming(s) && s.set.every(c => his(s.hist, c)) ? "letters" : "";
+  const been = s.siyum || []; if(!been.includes("letters")) return AZ.every(c => s.set.includes(c)) && !upcoming(s) && !awaited(s) && s.set.every(c => his(s.hist, c)) ? "letters" : "";
   const signs = s.neks || []; return !been.includes("nekudos") && signs.length === NEK.length - 1 && signs.every(id => his(s.hist, id)) && knowsNek(s, signs[signs.length - 1]) ? "nekudos" : "";
 }
 /* Where he is on the way, from the alef to the last nekudah, for the grown-up */

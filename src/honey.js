@@ -11,6 +11,10 @@
  * the letter fills the nearest part of it, dabs work as well as lines, and nothing is ever
  * wrong. The spoon starts at the top on the right, where the writing starts, and always waits
  * at the nearest empty place.
+ *
+ * The very first alef begins the way the Alter Rebbe told the one who was to teach his little son: a point above, a point
+ * below, and a line in between make an alef (Hayom Yom, 8 Adar I). The spoon puts a drop above and a drop below and draws
+ * the line, and the rest is his. Then she says "Alef", and he may say it after her, as he would in cheder.
  */
 import * as V from "./voice.js";
 import * as S from "./sfx.js";
@@ -24,7 +28,8 @@ import { apiary } from "./glade.js";
 const FULL_AT = .86,          /* the last few drops run in by themselves */
       REACH = 17,             /* how far beside the letter still counts, in letter units */
       ROUND = 3,              /* letters before the last big shower. On his very first day it is the letters he begins with, one after the other */
-      HUES = [205, 328, 145, 268, 4];      /* never gold: the honey has to show */
+      HUES = [205, 328, 145, 268, 4],      /* never gold: the honey has to show */
+      ABOVE = [66, 54], BELOW = [29, 102], LINE = [[28, 50], [72, 106]];      /* the three that make an alef, in letter units */
 export const SWEETS = ["#ef4f6b", "#3d9fe0", "#49b85c", "#a45fe0", "#ff8a2a", "#ffc928"];
 
 const BOWL = `<svg viewBox="0 0 120 74"><path d="M4 8h112q-4 60-56 62Q8 68 4 8z" fill="#6cb7ea" stroke="#3f8cc4" stroke-width="4"/><rect x="0" y="2" width="120" height="12" rx="6" fill="#fff"/></svg>`;
@@ -38,7 +43,7 @@ export function makeHoney(app){
   let life = 0, ch = null, last = null, full = false, box = null, seen = "", hue = 0, turns = 0, round = 0;
   let cv = null, g = null, mask = null, pts = [], left = 0, drops = 0, dirty = 0;
   let hello = false, many = ROUND, voice = null, idle = 0, raf = 0, prev = 0, notes = 0, gloopAt = 0;
-  let sweets = [], got = 0, floor = 0, raining = false, asked = false, corner = { w: 76, h: 70 };      /* asked: to say one himself, once a round */
+  let sweets = [], got = 0, floor = 0, raining = false, asked = false, showing = 0, corner = { w: 76, h: 70 };      /* asked: to say one himself, once a round */
   const fingers = new Map(), fly = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, lean: 0, w: 60 };
 
   /* ---------- the next letter ---------- */
@@ -57,15 +62,37 @@ export function makeHoney(app){
     spot.className = "spot"; spot.style.cssText = `left:${box.x}px;top:${box.y}px;width:${w}px;height:${h}px`;
     spot.innerHTML = friend(ch, hue) + "<canvas></canvas>"; spot.firstChild.classList.add("asleep");
     cv = spot.querySelector("canvas"); g = cv.getContext("2d"); fill();
-    const start = pts.reduce((a, b) => b.x * .7 - b.y > a.x * .7 - a.y ? b : a, pts[0]);
-    fly.at = start; [fly.tx, fly.ty] = on(start); if(!prev){ fly.x = W * 1.1; fly.y = H * .2; }
+    start(); [fly.tx, fly.ty] = on(fly.at); if(!prev){ fly.x = W * 1.1; fly.y = H * .2; }
     if(!app.reduced) spot.animate([{ transform: `translateY(${-H}px) scale(.9,1.1)` }, { transform: "translateY(0) scale(1.12,.86)", offset: .62 }, { transform: "translateY(-4%) scale(.97,1.04)", offset: .82 }, { transform: "none" }], { duration: 760, easing: "ease-in" });
     setTimeout(() => { if(me === life) S.plop(1); }, app.reduced ? 0 : 470);
 
     voice = V.dragVoice(V.nameClip(ch), 760, 2300);
     V.keep(700);
-    V.wait(app.reduced ? 0 : 620).then(() => V.next(() => me === life && !full, V.nameClip(ch)));
-    wait(3600);
+    const first = ch === "א" && !s.alef && L.card(s.hist, ch).box < L.KNOWN;
+    V.wait(app.reduced ? 0 : 620).then(() => V.next(() => me === life && !full, V.nameClip(ch))).then(() => first && make(me));
+    wait(first ? 9000 : 3600);
+  }
+  /* the top on the right, or what is still empty there */
+  function start(){ const free = pts.filter(p => !p.on); fly.at = free.reduce((a, b) => b.x * .7 - b.y > a.x * .7 - a.y ? b : a, free[0]) || pts[0]; }
+
+  /* ---------- the first alef ---------- */
+  /* One drop above, one below, and the line. She says each as the spoon does it, if she has recorded them; without that she says who it is once
+     more when it is done. Nothing waits for it: with his finger on the letter it is his, and he sees it another time */
+  async function make(me){
+    const s = app.state, my = ++showing, still = () => me === life && my === showing && !full && !fingers.size, to = (p, ms) => { fly.at = { x: p[0], y: p[1] }; return V.wait(ms); };
+    if(!still()) return; if(pts.some(p => p.on)) return wait(3000);      /* he has begun already */
+    clearTimeout(idle);
+    for(const [p, clip] of [[ABOVE, "alef-above"], [BELOW, "alef-below"]]){
+      await to(p, 520); if(!still()) return;
+      S.gloop(); pour([p], 7.5); await Promise.all([V.say(V.has(clip)), V.wait(620)]); if(!still()) return;
+    }
+    await to(LINE[0], 520); if(!still()) return;
+    const said = V.say(V.has("alef-line")), N = 18, along = i => LINE[0].map((a, k) => a + (LINE[1][k] - a) * Math.min(1, Math.max(0, i) / N)); S.gloop();
+    for(let i = 0; i <= N + 2; i++){ const p = along(i); fly.at = { x: p[0], y: p[1] }; pour([along(i - 2)], 3.4); await V.wait(60); if(!still()) return; }      /* the honey comes out where the spoon is, a little behind where it is going */
+    await said; if(!still()) return;
+    jiggle(spot.firstChild, app.reduced); await V.say(V.has("alef-makes") || V.nameClip(ch));
+    if(me !== life) return; s.alef = true; app.save();
+    if(still()){ start(); wait(2400); }
   }
 
   /* ---------- the honey ---------- */
@@ -121,6 +148,7 @@ export function makeHoney(app){
     raf = requestAnimationFrame(step); const dt = prev ? Math.min(.05, (t - prev) / 1000) : .016; prev = t;
     if(!box) return;
     const W = world.clientWidth, wob = app.reduced ? 0 : 1, far = box.w * .085;
+    if(cv && !world.classList.contains("real")) cv.style.transform = getComputedStyle(spot.firstChild).transform;      /* plain drawings: the honey lies over the letter, and leans and hops with it */
     if(full){ const a = t / 420; fly.tx = box.x + box.w / 2 + Math.cos(a) * box.w * .38 * wob; fly.ty = box.y + box.h * .30 + Math.sin(a * 1.7) * box.h * .14 * wob; }
     else if(fly.at){ const [x, y] = on(fly.at); fly.tx = x + Math.sin(t / 420) * 4 * wob; fly.ty = y - far * .5 + Math.sin(t / 260) * 4 * wob; }
     const k = app.reduced ? 1 : Math.min(1, dt * 7); const dx = (fly.tx - fly.x) * k, dy = (fly.ty - fly.y) * k; fly.x += dx; fly.y += dy;
@@ -142,10 +170,10 @@ export function makeHoney(app){
     const show = () => { if(me === life && ch.length < 2 && !spot.querySelector(".pic")) spot.insertAdjacentHTML("beforeend", picture(wordFor(ch))); };
     await V.done();
     if(me !== life) return;
-    /* its word this time, or how it reads with its kometz. The first time ever it is only who it is, and its word. The honey stays on it, so the one with
+    /* its word this time, or how it reads with its kometz. The first time ever it is only who it is, which he may say after her, and its word. The honey stays on it, so the one with
        the kometz is another just like it, up where the picture goes */
     const reads = !hello && L.hears(s, ch), twin = () => { const e = document.createElement("i"); e.className = "twin"; e.innerHTML = friend(ch + KOMETZ, hue); spot.appendChild(e); return e.firstChild; };
-    await tell(f, ch, { word: s.sayWord && !reads, kometz: reads, yours: (reads || ch.length > 1) && s.sayIt && !asked && (asked = true), reduced: app.reduced, here: () => me === life, onWord: show, onRead: twin });
+    await tell(f, ch, { word: s.sayWord && !reads, kometz: reads, yours: s.sayIt && (hello ? round < 2 : (reads || ch.length > 1) && !asked && (asked = true)), reduced: app.reduced, here: () => me === life, onWord: show, onRead: twin });
     if(me !== life) return; if(!s.sayWord && !reads) show();
     /* and only now the sweets. They used to come down while she was still telling him who it is,
        and an extra that pulls his eyes away just then takes from the learning (Hirsh-Pasek and
@@ -229,7 +257,7 @@ export function makeHoney(app){
   let down = () => {};
   return {
     enter(){ life++; hello = L.newborn(app.state); many = hello ? Math.min(ROUND, app.state.set.length) : ROUND; asked = false; round = 0; got = 0; shows = 0; last = null; prev = 0; app.show("honey"); next(); cancelAnimationFrame(raf); raf = requestAnimationFrame(step); down(); down = real(app, "honey", world, solid); },
-    freeze(){ V.hush(); fingers.clear(); clearTimeout(idle); },
+    freeze(){ V.hush(); fingers.clear(); clearTimeout(idle); showing++; },
     thaw(){ prev = 0; if(!full) wait(2400); },
     leave(){ down(); life++; cancelAnimationFrame(raf); clearTimeout(idle); fingers.clear(); voice && voice.stop(); V.hush(); clear(); spot.innerHTML = ""; box = null; }
   };

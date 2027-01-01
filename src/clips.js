@@ -434,7 +434,8 @@ export const CLIPS = {
   "van-moshiach",
   "van-shofar",
   "van-siddur"
- ]
+ ],
+ "alef": []
 };
 
 export function pick(list, rnd = Math.random){

@@ -19,8 +19,11 @@
  *     then it is night: no countdown and no warning, which are harder on a small child than
  *     an end that simply comes (docs/teaching-model.md, 6e).
  *   - A round he leaves half way changes nothing: the same places are there.
- *   - A place that is `shut` isn't shown yet. That is only ever the siddur, and only until he knows several letters by themselves
- *     (several() in learn.js). Once the kometz has said who it is there, it stays open. */
+ *   - A place that is `shut` isn't shown. That is only ever the siddur, and until he knows several letters by themselves
+ *     (several() in learn.js). Once the kometz has said who it is there, it is open. But only the letters he finds by ear are in
+ *     it, and never the five that end a word. So when he has been there twice running and has others still to learn, it is shut
+ *     for one round, and he comes by them in another game (elsewhere() in learn.js, and shut() in app.js). Until 1 January 2027
+ *     a child who always went back to it was given no new letters at all. */
 export const GAMES = ["pop", "honey", "blast", "train"];
 export const FINDS = ["pop", "blast", "train"];
 export const CHOICES = [2, 3, 4], MINUTES = [5, 10, 15, 20, 30, 0], USUAL = 10;      /* 0: no bedtime */
@@ -61,7 +64,7 @@ export function offer(p, many = 2, shut = []){
   const line = p.line.filter(g => g !== first && ok(g)), places = [first, finds(first) ? line[0] : line.find(finds)];
   if(many > 2){ const more = p.last && ok(p.last) && !places.includes(p.last) ? p.last : line.find(g => !places.includes(g)); if(more) places.push(more); }
   const next = places[1], turn = places.length > 2 ? [0, 1, 2, 0, 2, 1][p.side % 6] : p.side % 2; places.push(...places.splice(0, turn));
-  return { places, next, back: p.last && finds(p.last) && !places.includes(p.last) ? p.last : "" };
+  return { places, next, back: p.last && finds(p.last) && ok(p.last) && !places.includes(p.last) ? p.last : "" };
 }
 
 /* He has played a round of it, to the end. */
@@ -90,6 +93,8 @@ export function grow(p){ if(p.grew === p.day) return false; p.grew = p.day; p.tr
 export const late = (p, most) => most > 0 ? Math.min(1, p.used / 60 / most) : 0;
 /* only a grown-up can do this one */
 export function again(p){ p.step = p.used = 0; p.been = []; }
+/* how many times running he has just been there, today */
+export const running = (p, game) => { let n = 0; while(p.been[p.been.length - 1 - n] === game) n++; return n; };
 /* what he rides past on the way to the next two: the last two different ones, the latest first */
 export const passed = p => [...new Set([...p.been].reverse())].slice(0, 2);
 /* and what it looks like where he gets to. Another place after every round, and another first one every day */

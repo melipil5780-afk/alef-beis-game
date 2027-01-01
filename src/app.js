@@ -61,6 +61,7 @@ const blank = () => ({
     nekSoon: [], nekOff: [],  /* the same as soon and off, for the nekudos */
     lit: {},                  /* which letters he has read with each */
     kometz: false,            /* has the kometz told him who it is? (blast.js) */
+    alef: false,              /* has he seen what makes an alef? (honey.js) */
     readable: [],             /* the ones she has recorded with every letter: not saved, see below */
     round: 0,
     read: [],                 /* the lessons done, by somebody learning it late: lessons.js */
@@ -106,7 +107,7 @@ let arriving = null,          /* he has just come from a game: { walk, seen: the
     every = false;            /* all of them and no bedtime, whatever the settings say: for the tests */
 const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].join("-"); };      /* his day, not Greenwich's: toISOString() started tomorrow at suppertime */
 const asleep = () => !every && (evening || P.over(app.state.path, app.state.minutes));
-const shut = s => app.who === "small" && !s.kometz && !L.several(s) ? ["blast"] : [];      /* a letter by itself first, and then with its kometz: see path.js */
+const shut = s => app.who === "small" && (!s.kometz && !L.several(s) || P.running(s.path, "blast") > 1 && L.elsewhere(s)) ? ["blast"] : [];      /* a letter by itself first, and then with its kometz; and the letters that aren't in the siddur have their turn too: see path.js */
 let arrived = 0;
 /* his tank, for the simple pictures: with 3D it is a real one (land.js). It is turned round on the page, so its name is turned round here */
 const CART = `<svg class="cart" viewBox="0 0 220 100" aria-hidden="true"><path d="M9 52V14" stroke="#d7dce3" stroke-width="3"/><path d="M9 14h24v15H9z" fill="#ff8a2a"/><path d="M4 50h102V26q0-5 5-5h54q8 0 12 7l18 32 13 4q6 3 6 11v15H4z" fill="#f7fafd"/><rect x="14" y="56" width="84" height="21" rx="4" fill="#f6b93b"/><rect x="4" y="47" width="102" height="7" rx="3.5" fill="#1f6fd0"/><rect x="4" y="84" width="210" height="6" fill="#1f6fd0"/><path d="M4 81.5h210" stroke="#ffc928" stroke-width="2"/><path d="M154 57V31h13l15 26z" fill="#8fd0ee"/><rect x="116" y="28" width="28" height="54" rx="4" fill="#dfe9f6"/><rect x="120" y="32" width="20" height="21" rx="3" fill="#8fd0ee"/><path d="M168 15l16-7v18l-16-6z" fill="#ffc928"/><rect x="104" y="0" width="60" height="21" rx="5" fill="#1f6fd0"/><rect x="107" y="3" width="54" height="15" rx="3" fill="#fff"/><g transform="scale(-1 1)" fill="#1f6fd0">${word("מצוה", -134, 14.2, 8)}</g>${[28, 180].map(x => `<circle cx="${x}" cy="85" r="15" fill="#2b2e34"/><circle cx="${x}" cy="85" r="8.5" fill="#d7dce3"/>`).join("")}</svg>`;
@@ -247,7 +248,7 @@ try {
     s.sounds = p.sounds !== false;
     s.small = p.small !== false;
     s.praise = !!p.praise;
-    s.sayWord = p.sayWord !== false; s.sayIt = p.sayIt !== false;
+    s.sayWord = p.sayWord !== false; s.sayIt = p.sayIt !== false; s.alef = !!p.alef;
     s.still = !!p.still;
     s.flat = !!p.flat;
     s.sfx = p.sfx !== false;
