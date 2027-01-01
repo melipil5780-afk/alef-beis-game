@@ -62,6 +62,30 @@ export const SETTLED = EAR + 2;
    on this many different days */
 export const DAYS_TO_KNOW = 3;
 
+/* ---------- does he still know it the next day? ----------
+ *
+ * A minute after she told him which one is hei, he finds hei. That says he was listening. Whether he has learned it shows the
+ * next day, the first time she asks for it. So that first time is counted by itself: `kept` goes up when he still knew it and
+ * down when he didn't. Until it is KEPT a letter is one he is still learning, however well it went the day before, and while
+ * there are too many of those no new one comes (arrival). pick() sees to it that they are asked for early in the day.
+ *
+ * Until 31 December 2026 only what he got right on the day itself counted. Ten minutes a day are about 35 questions, and by that
+ * reckoning everybody was ready for another letter nearly every day: a pretend child who loses most of it overnight had fourteen
+ * letters after two weeks and knew six of them in the morning (node tools/pretend.mjs forget). Somebody who keeps them goes as
+ * fast as before. A miss takes one morning off and not both: everybody taps the wrong one now and then, and starting again for
+ * that held up the quickest child for nine days. Honey asks nothing, so it doesn't use up the first time. */
+export const KEPT = 2;
+const mornings = (hist, c) => { const a = hist[keyOf(c)] || {}; return a.kept ?? ((a.days | 0) > 1 || (a.box | 0) >= KNOWN ? KEPT : 0); };      /* saved before this was counted: found on two different days is as good */
+export const keeps = (hist, c) => mornings(hist, c) >= KEPT;
+/* he has answered. Out of two, luck is right every second time: that counts half */
+function firstToday(s, id, ok, n){
+  const had = mornings(s.hist, id), a = s.hist[id] || (s.hist[id] = blank());
+  a.kept = !s.lastDay || a.met === s.lastDay || (a.box | 0) < EAR ? had : ok ? Math.min(KEPT, had + (n > 2 ? 1 : .5)) : Math.max(0, had - 1);
+  a.met = s.lastDay; if(a.kept >= KEPT) a.had = 1;
+}
+/* and one he has kept is his, whatever he taps tomorrow */
+export const his = (hist, c) => !!(hist[keyOf(c)] || {}).had || keeps(hist, c);
+
 /* How many rounds a letter rests before it is worth asking again. The first rung of
    each level is short, because there is something new to it. */
 export const BOX_GAP = [0, 2, 4,  3, 5, 8,  3, 6, 10,  5, 10, 16,  24];
@@ -79,11 +103,12 @@ export const sameReading = (a, b) => a !== b && SAME_READING.some(g => g.include
 export const teachOrder = () => AZ.slice();
 
 /* His age, which only sets limits: the most letters he is ever asked to choose
-   between, and the usual number of days of play between new letters. */
+   between, the usual number of days of play between new letters, and how many he may
+   still be learning when another one comes. */
 export const STAGES = {
-  3: { label: "Just three",               most: 3, every: 2 },
-  4: { label: "Three and a half to four", most: 4, every: 2 },
-  5: { label: "Four and up",              most: 5, every: 1 }
+  3: { label: "Just three",               most: 3, every: 2, still: 4 },
+  4: { label: "Three and a half to four", most: 4, every: 2, still: 5 },
+  5: { label: "Four and up",              most: 5, every: 1, still: 5 }
 };
 export const stageOf = n => STAGES[n] || STAGES[3];
 
@@ -153,12 +178,16 @@ export const joins = s => { const l = withNekudos(s.set).filter(c => card(s.hist
    boy who tapped "the new one" was right two times in three and climbed without listening.
    So each letter is owed: every time it is the answer it should also be up as a wrong one
    as often as luck would have it, and the ones owed most go first. `last`, just asked and
-   never asked twice running, keeps out of the way if it can: it can't be the answer. */
+   never asked twice running, keeps out of the way if it can: it can't be the answer.
+
+   Asked with a kometz they all wear one, and the five that end a word can't. One of those without it would plainly not
+   be the right one, so they wait for a question by name (31 December 2026). */
 export function rivals(s, c, sound, rnd = Math.random, last = null, pool = s.set){
   const box = card(s.hist, c).box, ready = box >= APART, owed = x => (s.hist[x] || {}).owed || 0;
   const twin = x => clash(c, x) || sound && sameReading(c, x);
   const cost = x => (ready ? 0 : alike(c, x) * 200 + rhymes(c, x) * 100) + (last && x === last) * 3 - owed(x);
-  const all = shuffle(pool.filter(x => x !== c && !twin(x)), rnd).sort((a, b) => cost(a) - cost(b)), n = choices(s, c) - 1;
+  const may = pool.filter(x => x !== c && !twin(x)), wear = sound ? may.filter(x => !ENDS.includes(x)) : may;
+  const all = shuffle(wear.length ? wear : may, rnd).sort((a, b) => cost(a) - cost(b)), n = choices(s, c) - 1;
   const row = xs => apart(xs).slice(0, n);
   if(!ready) return row(all);
   /* telling it apart: at least one that looks like it, and more often two */
@@ -176,7 +205,7 @@ export function question(s, last = null, pool = s.set, rnd = Math.random, same =
     owe(nekOf(q.ch), wrong.length); for(const x of wrong) owe(x, -1); return q;
   }
   const other = pool.filter(c => c !== last && !clash(c, last));
-  const ch = s.firstOfSession || tired(s) ? opener(s.hist, tired(s) && other.length ? other : pool, rnd) : pick(s.hist, pool, s.round, last, rnd);
+  const ch = s.firstOfSession || tired(s) ? opener(s.hist, tired(s) && other.length ? other : pool, rnd) : pick(s.hist, pool, s.round, last, rnd, s.lastDay);
   s.firstOfSession = false;
   const sound = bySound(s, ch), wrong = rivals(s, ch, sound, rnd, last, pool);
   owe(ch, wrong.length); for(const x of wrong) owe(x, -1);
@@ -235,10 +264,11 @@ export function answer(s, c, ok, n = Math.min(choices(s, c), s.set.length), tapp
   const was = card(s.hist, c).box, half = ok && was >= EAR && n <= 2 && !(s.hist[c] || {}).half;
   watch(s, c, ok, n);
   if(!ok && tapped && tapped !== c) mistook(s, tapped);
+  firstToday(s, c, ok, n);
   const a = grade(s.hist, c, ok, s.round, 2, half ? 0 : 1);
   a.half = half ? 1 : 0;
   if(ok && was >= EAR && s.lastDay && a.on !== s.lastDay){ a.on = s.lastDay; a.days = (a.days | 0) + 1; }
-  if(was < KNOWN && a.box >= KNOWN && s.lastDay && a.days < DAYS_TO_KNOW) a.box = KNOWN - 1;
+  if(was < KNOWN && a.box >= KNOWN && s.lastDay && (a.days < DAYS_TO_KNOW || !keeps(s.hist, c))) a.box = KNOWN - 1;
   played(s);
   if(!vowels(s, c) && a.box >= SOUND && a.box < APART) a.box = ok ? APART : was >= APART ? a.box - 3 : SOUND - 1;      /* no sounds: that level isn't there, so it is stepped over both ways */
   s.recent = (s.recent || []).concat(ok ? 1 : 0).slice(-LATELY);
@@ -284,7 +314,7 @@ function mistook(s, x){
   if(!vowels(s, x) && a.box >= SOUND && a.box < APART) a.box = SOUND - 1;
 }
 function enough(s){
-  for(const c in s.run.was){ const { last, seen, owed } = s.hist[c]; s.hist[c] = { ...s.run.was[c], last, seen, owed }; }
+  for(const c in s.run.was){ const { last, seen, owed, met } = s.hist[c]; s.hist[c] = { ...s.run.was[c], last, seen, owed, met }; }
   s.recent = s.run.recent; s.run = null;
   s.rest = { calm: 0 }; s.tiredOn = s.lastDay;
 }
@@ -298,7 +328,7 @@ function resting(s, c, ok){
    knowing: it moves nothing up and nothing down, and he is asked again another time. */
 export function helped(s, c){
   const a = touched(s.hist, c);
-  a.last = s.round; played(s);
+  a.last = s.round; a.met = s.lastDay; played(s);
   return a;
 }
 
@@ -312,24 +342,24 @@ export function helped(s, c){
  * others, 2011; DuBois, Volpe and Hemphill, 2014: small studies). Whoever is older starts with all four.
  *
  * After that he sets the pace:
- *   - usually one every other day that he plays (Piasta and Wagner's preschoolers got
- *     three or four a week), daily from four years old, if he finds it easy, or if he
- *     plays a lot (newDay);
- *   - none while he is still meeting NEW_AT_ONCE others, or finding it hard;
+ *   - one a day at the most, and that only while he keeps the last ones from one day to the next (KEPT, above): with
+ *     `still` others that he is still learning none comes. A pretend child who remembers well gets five a week that way, and
+ *     one who doesn't three (Piasta and Wagner's preschoolers got three or four);
+ *   - every other day at three if he only plays a little (newDay), and none while he is finding it hard;
  *   - never two in a day, and a parcel he walks away from waits for another day;
  *   - but after STUCK_AFTER days of play one comes anyway. A hard letter must not
- *     hold up the rest, and the bath and the doors never ask him anything, so a boy
- *     who only likes those would otherwise stay on four for ever;
- *   - except while his answers are mostly wrong, or MOST_NEW are still new to him. A boy
+ *     hold up the rest, and honey never asks him anything, so a boy
+ *     who only likes that would otherwise stay on four for ever;
+ *   - except while his answers are mostly wrong, or there is one more than that he is still learning. A boy
  *     tapping anything used to be handed the whole alphabet that way.
  *
  * test/learn.test.mjs plays whole months. */
 export const START = AZ.slice(0, 4), START_SET = START.length, FIRST = 2, FOUND = 2;      /* FOUND: this many times each, and the next of the first four may come */
-export const NEW_AT_ONCE = 4;
-export const MOST_NEW = 5;
 export const STUCK_AFTER = 5;
+const atOnce = s => stageOf(s.stage).still;
 export const isNew = (hist, c) => card(hist, c).box < SETTLED;
-export const learning = (hist, set) => set.filter(c => isNew(hist, c));
+/* the ones he is still learning: new, or he doesn't keep them yet from one day to the next */
+export const learning = (hist, set) => set.filter(c => isNew(hist, c) || !keeps(hist, c));
 /* Can he be asked to say it himself, before she does? Once he has found it by ear. With a nekudah: once he reads that letter
    with its kometz, and finds that nekudah by ear */
 export const canSay = (s, c) => card(s.hist, bare(c)).box >= (c.length > 1 ? SOUND : EAR + 1) && (c.length < 2 || nekOf(c) === "kometz" || card(s.hist, nekOf(c)).box >= EAR + 1);
@@ -457,10 +487,11 @@ function answerNek(s, c, ok, n, tapped){
   const id = nekOf(c), was = card(s.hist, id).box, only = byReading(s, id);
   if(!ok && tapped && tapped.length > 1 && nekOf(tapped) === id && bare(tapped) !== bare(c)){ touched(s.hist, id).last = s.round; return answer(s, bare(c), false, n, bare(tapped)); }
   if(!ok && tapped && tapped.length > 1 && nekOf(tapped) !== id) mistook(s, nekOf(tapped));
+  firstToday(s, id, ok, n);
   const half = ok && was >= EAR && n <= 2 && !(s.hist[id] || {}).half, a = grade(s.hist, id, ok, s.round, 2, half ? 0 : 1);
   a.half = half ? 1 : 0;
   if(ok && was >= EAR && s.lastDay && a.on !== s.lastDay){ a.on = s.lastDay; a.days = (a.days | 0) + 1; }
-  if(was < KNOWN && a.box >= KNOWN && s.lastDay && a.days < DAYS_TO_KNOW) a.box = KNOWN - 1;
+  if(was < KNOWN && a.box >= KNOWN && s.lastDay && (a.days < DAYS_TO_KNOW || !keeps(s.hist, id))) a.box = KNOWN - 1;
   if(only) a.lately = [...(a.lately || []), ok ? n : -n].slice(-READS.last);      /* right or not, and out of how many: see reads() */
   if(ok && was >= EAR){ const l = s.lit || (s.lit = {}); if(!(l[id] || "").includes(bare(c))) l[id] = (l[id] || "") + bare(c); }      /* which letters he has read it with */
   played(s); s.recent = (s.recent || []).concat(ok ? 1 : 0).slice(-LATELY);
@@ -490,7 +521,7 @@ export const nextNek = s => NEK.find(id => id !== "kometz" && (s.readable || [])
  * by itself only half the time when the next one came. So it looks at the reading as well. */
 export const LETTERS_FIRST = { 3: [16, 12], 4: [14, 10], 5: [10, 8] }, NEK_STUCK = 30;      /* the second number: when it is easy for him */
 export const lettersFirst = s => (LETTERS_FIRST[s.stage] || LETTERS_FIRST[3])[form(s).how === "easy" ? 1 : 0];
-export const lettersKnown = s => s.set.filter(c => card(s.hist, c).box >= APART).length;
+export const lettersKnown = s => s.set.filter(c => card(s.hist, c).box >= APART && keeps(s.hist, c)).length;
 const newNek = s => (s.neks || []).some(id => isNew(s.hist, id));
 /* How well does he read it by itself? Out of his last ten answers when she said only "ba". 1 is always and 0 is no better than
    luck: with two to choose from half of them come out right without knowing anything, with four a quarter. Six in a row are
@@ -513,7 +544,7 @@ const askedNek = s => (s.nekSoon || []).find(id => !(s.neks || []).includes(id))
 export function nekArrival(s, anyDay = false){
   const asked = askedNek(s), next = asked || nextNek(s); if(!next || s.sounds === false || s.kometz === false || doneToday(s) && !anyDay) return null;      /* the kometz is always the first */
   if(asked) return ready(s).length >= 3 ? next : null;
-  if(s.auto === false || tooMuch(s) || tiredToday(s) || s.since < every(s) && !anyDay) return null;
+  if(s.auto === false || tooMuch(s) || learning(s.hist, s.set).length >= atOnce(s) || tiredToday(s) || s.since < every(s) && !anyDay) return null;
   return nekWaits(s) ? null : next;
 }
 /* The kometz mostly says who it is in the siddur. Somebody who has his first letters, finds two of them by ear and still hasn't been there gets it by
@@ -524,7 +555,7 @@ export const newcomer = s => { const c = arrival(s); return c && (s.soon || []).
 export function joinNek(s, id){
   if(id === "kometz") s.kometz = true;
   if(!neksOf(s).includes(id)) (s.neks || (s.neks = [])).push(id);
-  s.nekSoon = (s.nekSoon || []).filter(x => x !== id); s.since = s.nekSince = 0; touched(s.hist, id);
+  s.nekSoon = (s.nekSoon || []).filter(x => x !== id); s.since = s.nekSince = 0; touched(s.hist, id).met = s.lastDay;
 }
 
 /* The letters he starts with: FIRST of them for a little one, or all of START. Any a grown-up asked for still come by parcel. */
@@ -550,10 +581,10 @@ export function arrival(s, anyDay = false){
   if(tooMuch(s) || tiredToday(s)) return null;
   if(opening(s, next)) return s.since > 0 || s.set.every(c => card(s.hist, c).right >= FOUND) ? next : null;
   if(s.since >= STUCK_AFTER) return next;
-  return s.since >= every(s) && learning(s.hist, s.set).length + (newNek(s) ? 2 : 0) < NEW_AT_ONCE ? next : null;
+  return s.since >= every(s) && learning(s.hist, s.set).length + (newNek(s) ? 2 : 0) < atOnce(s) ? next : null;
 }
 /* Not another one yet, however long it has been. Never for a boy who is hardly ever asked. */
-const tooMuch = s => form(s).how === "hard" || form(s).how !== "new" && learning(s.hist, s.set).length >= MOST_NEW;
+const tooMuch = s => form(s).how === "hard" || form(s).how !== "new" && learning(s.hist, s.set).length > atOnce(s);
 
 export const tiredToday = s => !!s.tiredOn && s.tiredOn === s.lastDay;
 
@@ -562,7 +593,7 @@ export function join(s, c){
   if(!s.set.includes(c)) s.set.push(c);
   s.soon = (s.soon || []).filter(x => x !== c);
   s.since = 0;
-  touched(s.hist, c);
+  touched(s.hist, c).met = s.lastDay;
 }
 
 const list = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
@@ -581,12 +612,28 @@ export function plan(s){
   if(tiredToday(s)) return it + " waits for another day, because today was enough.";
   const busy = learning(s.hist, s.set).map(spell).concat((s.neks || []).filter(id => isNew(s.hist, id)).map(nekName)), late = days(STUCK_AFTER - s.since);
   if(form(s).how === "hard") return it + " is waiting, because it is hard just now. It comes when it gets easier.";
-  if(tooMuch(s)) return it + " is waiting, because these are still new: " + list(busy) + ". It comes when one of those can be found by ear.";
+  const still = it + " is waiting, because these are still being learned: " + list(busy) + ". It comes when one of those is known by ear, and still known on the next two days";
+  if(tooMuch(s)) return still + ".";
   if(opening(s, next)) return it + " comes as soon as " + list(s.set.map(spell)) + " have each been found a few times, or else the next day of play.";
-  if(learning(s.hist, s.set).length + (newNek(s) ? 2 : 0) >= NEW_AT_ONCE) return it + " is waiting, because these are still new: " + list(busy) +
-    ". It comes when one of those can be found by ear, or after " + late + ".";
+  if(learning(s.hist, s.set).length + (newNek(s) ? 2 : 0) >= atOnce(s)) return still + ", or after " + late + ".";
   const left = every(s) - s.since;
   return it + " comes after " + days(left) + (left > 1 ? ", or sooner with a lot of play." : ".");
+}
+
+/* ---------- has he got there? ----------
+ * The road has two ends: every letter is his, and later every nekudah as well. That night, under the tree, it is a siyum (sleep() in
+ * app.js), once for the letters and once for the nekudos. `s.siyum` has the ones there have been. */
+export function siyum(s){
+  const been = s.siyum || []; if(!been.includes("letters")) return AZ.every(c => s.set.includes(c)) && !upcoming(s) && s.set.every(c => his(s.hist, c)) ? "letters" : "";
+  const signs = s.neks || []; return !been.includes("nekudos") && signs.length === NEK.length - 1 && signs.every(id => his(s.hist, id)) && knowsNek(s, signs[signs.length - 1]) ? "nekudos" : "";
+}
+/* Where he is on the way, from the alef to the last nekudah, for the grown-up */
+export function road(s){
+  const all = AZ.concat(s.small === false ? [] : az).filter(c => s.set.includes(c) || !(s.off || []).includes(c)), sure = s.set.filter(c => his(s.hist, c)).length, neks = neksOf(s).filter(id => id !== "kometz" || s.kometz), own = neks.filter(id => id === "kometz" ? s.set.some(c => card(s.hist, c).box >= APART) : his(s.hist, id)).length;
+  const come = (n, m, what) => (n < m ? `${n} of the ${m} ${what} ${n === 1 ? "has" : "have"} come so far` : `All ${m} ${what} have come`), many = (n, m) => n === m && n > 1 ? "all of them are" : n ? n + (n > 1 ? " are" : " is") : "none is";
+  /* in the first days there can't be one yet: then it says so, and not that he knows none */
+  return come(s.set.length, all.length, "letters") + (sure ? ", and " + many(sure, s.set.length) + " still known from one day to the next. " : ". It takes a few days to see which of them stay. ") +
+    (neks.length > 1 ? come(neks.length, NEK.length, "nekudos") + ", and " + many(own, neks.length) + " known." : `The nekudos begin with the kometz, and the others come once ${lettersFirst(s)} letters are known well.`);
 }
 
 /* The same for the nekudos: how he is with each he has, and when the next one comes */
@@ -604,7 +651,7 @@ export function nekPlan(s){
   if(why === "letters") return `${it} is next. It comes when ${n} letters are known well. So far: ${lettersKnown(s)}.`;
   if(why === "before") return `${it} is next. It comes when ${nekName(last)} is known: right again and again by how it reads, on three different days.`;
   if(why === "slipped") return `${it} is next. It waits while ${list((s.neks || []).filter(id => id !== last && card(s.hist, id).box < SOUND).map(nekName))} ${(s.neks || []).filter(id => id !== last && card(s.hist, id).box < SOUND).length > 1 ? "are" : "is"} gone over again.`;
-  return it + " is next. It comes when fewer letters are new.";
+  return it + " is next. It comes when fewer letters are still being learned.";
 }
 
 /* Something to do together with the letter he is busy with, away from the screen. Hearing it is
@@ -622,7 +669,7 @@ export function report(s){
   const lately = f.right + " of the last " + f.n + " answers were right. ";
   const enough = tiredToday(s) ? "Last time looked like enough for one day: letters already known kept being missed. Those misses were not counted, and easy ones came instead. " : "";
   return enough + (f.how === "new" ? "Too soon to say. After about twelve answers the game starts to fit itself to the child."
-    : lately + (f.how === "easy" ? "That is easy" + (more ? ", so new letters can come every day." : ".")
+    : lately + (f.how === "easy" ? "That is easy" + (more ? ", so a new letter can come every day, as long as the last ones are still known the next day." : ".")
     : f.how === "hard" ? "That is hard, so there are fewer to choose from" + (more ? ", and new letters wait." : ".")
     : "That is a good level, so it stays as it is.") + " There are up to " + room(s) + " letters to choose from.");
 }
@@ -638,17 +685,19 @@ export function overdue(hist, c, round){
    `avoid` is the letter just asked: never the same one twice running, big or little. And a new one
    rests at least two questions, longer as he gets it: asked every other time, which is
    what happened when only one was new, he is answering from a moment ago and not from
-   knowing, and if it is one he keeps missing, half of everything goes wrong. */
+   knowing, and if it is one he keeps missing, half of everything goes wrong.
+   `today`: one he doesn't keep yet, and hasn't been asked for today, has its turn like a new one: that is when it shows. */
 const REST_NEW = 3;
-export function pick(hist, set, round, avoid, rnd){
+export function pick(hist, set, round, avoid, rnd, today = ""){
   rnd = rnd || Math.random;
   let pool = set.filter(c => c !== avoid && !clash(c, avoid));
   if(!pool.length) pool = set.filter(c => c !== avoid);
   if(!pool.length) pool = set;
   if(!pool.length) return null;
 
-  const fresh = learning(hist, pool), known = pool.filter(c => !fresh.includes(c));
-  const rested = fresh.filter(c => overdue(hist, c, round) >= 0 && round - card(hist, c).last >= REST_NEW);
+  const first = c => !!today && !keeps(hist, c) && (hist[keyOf(c)] || {}).met !== today;
+  const fresh = pool.filter(c => isNew(hist, c) || first(c)), known = pool.filter(c => !fresh.includes(c));
+  const rested = fresh.filter(c => first(c) || overdue(hist, c, round) >= 0 && round - card(hist, c).last >= REST_NEW);
   const from = !known.length ? fresh : !rested.length || (avoid && isNew(hist, avoid)) ? known : rested;
   const due = from.filter(c => overdue(hist, c, round) >= 0), use = due.length ? due : from;
 

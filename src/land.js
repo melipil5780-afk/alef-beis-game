@@ -48,6 +48,15 @@ export const rideFor = n => 1.9 + .5 * Math.min(2, n);
    with the same trees, the same tank and the same sheep. S() is the stage, once there is one. */
 export const PARTY = ["#4aa3df", "#ef5d6c", "#5dbb63", "#ffd23f", "#a56de2"].map(rgb), HUES = [[.75, .92, 1], [1, .80, .92], [.80, 1, .88], [1, .95, .75]];
 const GREEN = ["#4f9f45", "#6fbb52"].map(rgb), BLOOM = ["#ffffff", "#ffb3cd", "#ffe07a"].map(rgb), STONE = ["#cfc6b4", "#b9b1a2", "#ded6c6"].map(rgb);
+/* the crown of the tree at the end of the path, and where the lights hang in it at night: on the side he sees, not inside another part of it,
+   and each as far as can be from the ones before it, so that three look right and thirty-two as well */
+const CROWN = [[0, -.72, .02, .30], [-.23, -.55, -.04, .21], [.24, -.57, -.02, .22], [-.02, -.52, -.14, .20], [.13, -.84, .02, .18], [-.15, -.82, 0, .18]];
+const LAMPS = (() => {
+  const r = dice(9), all = [], out = [[.02, -.90, -.24]];
+  for(let i = 0; i < 900; i++){ const [a, b, c, k] = CROWN[i % 6], u = r() * 6.283, v = r() * 1.7 - .85, q = Math.sqrt(1 - v * v) * k * 1.03, p = [a + Math.cos(u) * q, b - v * k, c - Math.abs(Math.sin(u)) * q]; if(Math.abs(Math.sin(u)) > .5 && CROWN.every(([x, y, z, w]) => Math.hypot(p[0] - x, p[1] - y, p[2] - z) > w)) all.push(p); }
+  while(out.length < 32) out.push(all.reduce((best, p) => { const d = Math.min(...out.map(o => Math.hypot(p[0] - o[0], p[1] - o[1]))); return d > best[0] ? [d, p] : best; }, [-1, null])[1]);
+  return out;
+})();
 export function kit(S){
   const m = n => S().mesh("land-" + n, MINE[n]), rail = n => S().mesh("rail-" + n, RAIL[n]);
   /* a sweet, a kometz and a pot of honey. T is where, B is which way up and how big */
@@ -102,13 +111,15 @@ export function kit(S){
     st.friend(svg, z, { rect: { x: cx - W / 2, y: b - H * .972, w: W, h: H, cx, cy: b - H / 2 }, ...o });
   }
   /* the tree at the end of the path, in blossom so it is like no other tree. s is how tall */
-  function blossom(x, y, z, s, more = 0){
+  function blossom(x, y, z, s, more = 0, lit = null){
     const on = (mesh, t, c, o) => S().put(mesh, t, c, o), sway = wave(.8) * s * .010, r = dice(5), leaf = [rgb("#5cae50"), rgb("#7cc561"), rgb("#6bb858")];
     S().touch(x, y - 3, z, s * .26, .32); on(rail("trunk"), M.at(x, y, z, s * .17, s * .52, s * .17), WOOD, { gloss: .04 });
-    const lumps = [[0, -.72, .02, .30], [-.23, -.55, -.04, .21], [.24, -.57, -.02, .22], [-.02, -.52, -.14, .20], [.13, -.84, .02, .18], [-.15, -.82, 0, .18]];
-    lumps.forEach(([a, b, c, k], i) => on(m("lump"), chain(M.at(x + a * s + sway * (-b), y + b * s, z + c * s), M.ry(i * 2.1), M.at(0, 0, 0, s * k * (1 + more * .08))), leaf[i % 3], { kind: 5, gloss: .05 }));
+    const lumps = CROWN; lumps.forEach(([a, b, c, k], i) => on(m("lump"), chain(M.at(x + a * s + sway * (-b), y + b * s, z + c * s), M.ry(i * 2.1), M.at(0, 0, 0, s * k * (1 + more * .08))), leaf[i % 3], { kind: 5, gloss: .05 }));
     for(let i = 0; i < 84; i++){ const [a, b, c, k] = lumps[i % 6], u = r() * 6.283, v = r() * 1.7 - .75, q = Math.sqrt(1 - Math.min(1, v * v)) * k * .98, d = .012 + r() * .009;
       on(m("dot"), M.at(x + (a + Math.cos(u) * q) * s + sway * (-b), y + (b - v * k * .98) * s, z + (c - Math.abs(Math.sin(u)) * q) * s, d * s), i % 4 ? rgb("#ffc4d8") : WHITE, { gloss: .1, cast: false }); }
+    /* at night: a light for every letter she has called. lit: when each of them went on, or 0 */
+    if(lit) lit.forEach((at, i) => { if(!at) return; const [a, b, c] = LAMPS[i % LAMPS.length], t = S().calm ? 9 : (performance.now() - at) / 1000, up = clamp(t / .5, 0, 1), flash = Math.max(0, 1 - t / 1.1), X = x + a * s + sway * (-b), Y = y + b * s, Z = z + c * s;
+      on(m("dot"), M.at(X, Y, Z, s * .019 * (1 - Math.pow(1 - up, 3) * Math.cos(up * 9))), rgb("#ffe27a"), { gloss: .5, cast: false, glow: 1 }); S().puff(X, Y, Z - s * .03, s * (.050 + .012 * wave(.9, i) + .10 * flash), [1, .84, .42], up * (.55 + .40 * flash), 3); });
   }
   /* a family of ducks, one behind the other: a big one and three small ones */
   function duck(x, y, z, s, yaw){
@@ -440,7 +451,7 @@ export function meadow(host, letters, last = "pop", way = {}){
  *
  * way: { tree: how tall, was: how tall it was yesterday, fresh: he has just arrived } */
 export function bedtime(host, way){
-  let st, t0 = 0, made = "", stuff = [];
+  let st, t0 = 0, made = "", stuff = [], top = 0, low = 0;      /* where the top row of them begins, and what it stands on */
   const { m, rail, wave, GROW, sheep, stands, blossom } = kit(() => st);
   const all = [...host.querySelectorAll(".sleeper")], ease = q => q * q * (3 - 2 * q);
   return {
@@ -450,10 +461,11 @@ export function bedtime(host, way){
       const T = way.fresh && !st.calm ? (performance.now() - t0) / 1000 : 99, dark = ease(clamp((T - .4) / 4, 0, 1)), q = clamp((T - 1.4) / 2.4, 0, 1), grown = q >= 1 ? 1 : 1 - Math.exp(-q * 5) * Math.cos(q * 11) * (1 - q), size = way.was + (way.tree - way.was) * grown;
       st.F = Math.hypot(W, H) * 1.5; const hz = H * (lying ? .44 : .46), G = H * 1.06; st.cy = H * (lying ? .36 : .40); st.cx = W * .5 + (st.calm ? 0 : Math.sin(st.t * .16) * W * .02);
       const zAt = y => st.F * ((G - st.cy) / (y - st.cy) - 1), far = zAt(hz), dusk = (a, b) => mix(rgb(a), rgb(b), dark);
-      if(made !== W + "x" + H){ made = W + "x" + H; const r = dice(23), u = Math.min(W, H * .7); stuff = []; const cx = st.cx; st.cx = W * .5;
+      if(made !== W + "x" + H){ made = W + "x" + H; const at = all.map(el => st.rect(el)); top = Math.min(...at.map(r => r.y)); low = Math.min(...at.map(r => r.b)); const r = dice(23), u = Math.min(W, H * .7); stuff = []; const cx = st.cx; st.cx = W * .5;
         for(const [x, y, k] of [[.03, .56, .50], [.98, .57, .54], [.17, .52, .26], [.85, .515, .24]]){ const z = zAt(H * y); stuff.push({ what: "tree", x: st.wx(W * x, z), z, s: u * k * st.k(z), r: r(), n: r(), c: stuff.length }); }
         for(let i = 0; i < 9; i++){ const z = zAt(hz + H * (.018 + r() * .014)); stuff.push({ what: "tree", x: st.wx(W * (i + r() * .7) / 8.6, z), z, s: u * (.10 + r() * .05) * st.k(z), r: r(), n: r(), c: i }); }
-        for(let i = 0; i < 46; i++){ const y = H * (.60 + r() * .42), z = zAt(y), x = W * r(); stuff.push({ what: i % 4 ? "tuft" : "bloom", x: st.wx(x, z), z, s: u * (.6 + r() * .4) * st.k(z), r: r(), n: r(), c: i }); } st.cx = cx; }
+        for(let i = 0; i < 46; i++){ const y = H * (.60 + r() * .42), z = zAt(y), x = W * r(), by = i % 4 ? 8 : 16; if(at.some(r => x > r.x - by && x < r.x + r.w + by && y > r.y + by * .5 && y < r.b + by * 1.7)) continue;      /* nothing grows in front of somebody's face */
+          stuff.push({ what: i % 4 ? "tuft" : "bloom", x: st.wx(x, z), z, s: u * (.6 + r() * .4) * st.k(z), r: r(), n: r(), c: i }); } st.cx = cx; }
       st.sky = [dusk("#8fa9d8", "#26366f"), dusk("#ffd9b0", "#5561a3"), dusk("#ffe3bd", "#9a86b8")]; st.room = 1; st.stars = dark; st.sun = [-.45, -.80, -.42]; st.sunC = mix([1.20, .84, .56], [.36, .42, .70], dark); st.skyC = mix([.52, .50, .58], [.34, .37, .60], dark); st.gndC = mix([.36, .38, .26], [.24, .26, .38], dark);
       st.fog = [...dusk("#ffe2c4", "#7f7fb6"), 1]; st.fogAt = [.10 / st.F, far * .30]; const unit = Math.min(W, H) * .4; st.unit = unit * .8; st.soft = 1.6;
       const my = H * (lying ? .17 : .13); st.orb = [W * (lying ? .82 : .78), my + (1 - dark) * H * .3, Math.min(W, H) * .062, 0]; st.orbC = dusk("#ffb35c", "#fff6d8");
@@ -461,11 +473,15 @@ export function bedtime(host, way){
       st.put(rail("ground"), M.at(st.cx, G, -st.F * .3, st.F * 9, 1, far + st.F * .3), [1, 1, 1], { kind: 1, gloss: .02, cast: false });
       for(let i = 0; i < 7; i++){ const z = far * (1.02 + (i % 3) * .10), k = st.k(z), base = st.wy(hz + 5, z), ww = W * k * (.24 + (i * 7 % 4) * .03); st.put(m("ball"), M.at(W / 2 + (i / 6 - .5) * W * k * 1.15, base, z + ww * .3, ww, H * k * (.050 + (i * 5 % 3) * .018), ww * .3), mix(rgb("#8fcb74"), rgb("#74b968"), (i % 3) / 2), { gloss: .02, cast: false }); }
       for(const o of stuff) GROW[o.what](o, G, far);
-      const ty = H * (lying ? .66 : .70), tz = zAt(ty), high = Math.min(H * (lying ? .60 : .56), W * 1.05) * st.k(tz); blossom(st.wx(W * .5, tz), G - 3, tz, high * size, q < 1 && q > 0 ? Math.sin(q * 9) * (1 - q) : 0);
+      const ty = Math.min(H * (lying ? .66 : .70), low - H * .03), tz = zAt(ty), high = Math.min(H * (lying ? .60 : .56), W * 1.05) * st.k(tz); blossom(st.wx(W * .5, tz), G - 3, tz, high * size, q < 1 && q > 0 ? Math.sin(q * 9) * (1 - q) : 0, way.lit);
       if(q > 0 && q < 1) for(let i = 0; i < 22; i++){ const a = i * 2.4, e = (q * 1.6 + i * .13) % 1; st.puff(st.wx(W * .5, tz) + Math.cos(a) * high * size * (.18 + e * .26), G - high * size * (.66 + Math.sin(a) * .22 + e * .10), tz - high * .22, high * .022, [1, .88, .55], (1 - e) * .9, 3); }
       for(const el of all){ const f = el.querySelector(".friend"), r = st.rect(el), z = zAt(r.b); stands(f, st.wx(r.cx, z), G - lift(el) * r.w * st.k(z), z, r.w * st.k(z), { on: G - 3 }); }
       /* the sheep has lain down: its legs are tucked away under it */
-      { const y = H * (lying ? .74 : .765), z = zAt(y), w = Math.min(W * .22, H * .15) * st.k(z), x = st.wx(W * (lying ? .33 : .17), z); st.touch(x, G - 3.5, z, w * .50, .40, .7); sheep(x, G - 4 + w * .17 + wave(1.1) * w * .006, z, w, 1.9, 0, 0, 0, .18); }
+      { const y = Math.min(H * (lying ? .74 : .765), top + H * .014), z = zAt(y), w = Math.min(W * .22, H * .15) * st.k(z), x = st.wx(W * (lying ? .33 : .17), z); st.touch(x, G - 3.5, z, w * .50, .40, .7); sheep(x, G - 4 + w * .17 + wave(1.1) * w * .006, z, w, 1.9, 0, 0, 0, .18); }
+      /* a siyum: it rains confetti */
+      const F = way.feast && !st.calm ? (performance.now() - way.feast) / 1000 : 99;
+      if(F < 9) for(let i = 0; i < 170; i++){ const d = k => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5; return v - Math.floor(v); }, t = F - d(1) * 2.6, z = zAt(H * (.60 + .36 * d(2))), y = -H * .05 + t * H * (.20 + .12 * d(3)); if(t < 0 || y > H * (.62 + .36 * d(2))) continue;
+        const s = Math.min(W, H) * (.019 + .012 * d(4)) * st.k(z); st.put(m("soft"), chain(M.at(st.wx(W * (-.02 + 1.04 * d(5)) + Math.sin(t * 2.2 + i) * W * .03, z), st.wy(y, z), z), M.ry(t * 3 + i), M.rx(t * 4.3 + i), M.at(0, 0, 0, s * 1.5, s * .16, s)), PARTY[i % 5], { gloss: .3, glow: .35, cast: false }); }
       /* fireflies */
       if(!st.calm) for(let i = 0; i < 9; i++){ const a = st.t * (.22 + i * .013) + i * 2.1, z = zAt(H * (.62 + (i % 5) * .07)); st.puff(st.wx(W * (.5 + Math.sin(a) * .46), z), G - H * (.10 + .07 * Math.sin(a * 1.7 + i)) * st.k(z), z, Math.min(W, H) * .008 * st.k(z), [1, .95, .55], dark * (.35 + .65 * Math.max(0, Math.sin(st.t * 1.6 + i * 2))), 3); }
       function lift(el){ const t = (performance.now() - (el.hopped || -9e9)) / 1000; return !st.calm && t < .5 ? Math.sin(t / .5 * Math.PI) * .30 : 0; }

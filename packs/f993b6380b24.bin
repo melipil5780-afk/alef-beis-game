@@ -1,3 +1,208 @@
+/* The parcel, for real: a box with a ribbon on a rug, a lid that is thrown off and
+ * lands beside it, and the new letter standing in the tissue paper.
+ * Everything is where the page has it: see stage.js.
+ */
+import { M, chain, shape, rgb, mix, dice, clamp } from "./stage.js";
+import { things, pictured } from "./things.js";
+
+const BOX = rgb("#ec7f52"), LID = rgb("#f39465"), RIBBON = rgb("#ffd44d");
+const parts = {
+  ball: () => shape.ball(12), side: () => shape.box(1, 1, 1, .035), lid: () => shape.box(1, 1, 1, .05), soft: () => shape.box(1, 1, 1, .16),
+  tissue: () => shape.ball(4, p => p.map((v, i) => v * (1 + .34 * Math.sin(p[0] * 7 + p[1] * 9 + i)))),
+  bow: () => shape.ball(12, p => { const x = (p[0] + 1) / 2, fat = Math.sin(Math.min(1, x * 1.06) ** .8 * 2.75) + .10; return [x, p[1] * fat * .34, p[2] * fat * .30]; }),
+  tail: () => shape.slab([[0, -.07], [1, -.13], [.84, 0], [1, .13], [0, .07]], .09, .03),
+  rug: () => shape.spin([[0, -.012], [.985, -.012], [1, -.006], [1, 0], [0, 0]], 56, .6),
+  floor: () => { const o = []; for(const p of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]) o.push(p[0], 0, p[1], 0, -1, 0); return o; },
+  star: () => { const l = []; for(let i = 0; i < 10; i++){ const a = i / 10 * 6.2832 - 1.5708, r = i % 2 ? .46 : 1; l.push([Math.cos(a) * r, Math.sin(a) * r]); } return shape.slab(l, .35, .10); }
+};
+
+export function playroom(world){
+  let st, was = null, off = 0; const thing = things(() => st);
+  const put = (n, at, col, o) => st.put(st.mesh("parcel-" + n, parts[n]), at, col, o);
+
+  return {
+    size(s){ st = s; },
+    frame(s, dt){
+      st = s; const { W, H } = st, box = world.querySelector(".parcel"); if(!box) return;
+      st.F = Math.hypot(W, H) * .85; st.cx = W * .5 + (st.calm ? 0 : Math.sin(st.t * .24) * W * .025); st.cy = H * .30;
+      const p = box.offsetWidth, base = box.offsetTop + p * 106 / 120, z = st.F * .42, k = st.k(z), G = st.wy(base, z), D = p * .80 * k, zc = z + D / 2;
+      st.room = 1; st.sky = [[1, .86, .60], [1, .955, .82], [1, 1, 1]]; st.orb = [W * .5, H * .42, 0, 0]; st.fog = [...[1, .90, .68], 1]; st.fogAt = [.42 / st.F, z + st.F * .6];
+      st.sun = [-.44, -.78, -.50]; st.sunC = [.98, .88, .70]; st.skyC = [.58, .56, .56]; st.gndC = [.48, .40, .32]; st.unit = p * k * .5; st.soft = 1.6;
+      st.look = { c: [W / 2, G - p * k * .7, zc], w: Math.max(p * k * 1.9, W * k * .6), h: p * k * 2.2, d: st.F * 3 };
+
+      /* the floor and a round rug */
+      put("floor", M.at(st.cx, G, -st.F * .5, st.F * 9, 1, st.F * 9), rgb("#dfa86a"), { kind: 11, gloss: .18, cast: false });
+      const rug = [[1.32, "#5aa9c9"], [1.12, "#fff3dc"], [.98, "#ef8a5f"], [.62, "#ffd873"]]; rug.forEach(([q, c], i) => put("rug", M.at(W / 2 + (st.cx - W / 2) * 0, G - i * .9 * k, zc, p * k * q, p * k * .5, p * k * q * .9), rgb(c), { kind: 8, gloss: 0, cast: false }));
+
+      /* the box. It drops, squashes and shakes just as the page says */
+      const r = st.rect(box.firstElementChild), sx = r.w / 120 * k, sy = r.h / 110 * k, X = st.wx(r.x, z), Y = st.wy(r.y, z), at = (x, y, w, h, d, zz = 0) => M.at(X + x * sx, Y + y * sy, zc + zz * k, w * sx, h * sy, d);
+      const open = box.classList.contains("open"); if(was !== box){ was = box; off = 0; } if(open) off = st.calm ? 9 : off + dt;
+      const t = .045 * D, rib = 16;
+      const wall = { gloss: .22 };
+      put("side", M.at(X + 60 * sx, Y + 74 * sy, zc - D / 2 + t / 2, 92 * sx, 64 * sy, t), BOX, wall); put("side", M.at(X + 60 * sx, Y + 74 * sy, zc + D / 2 - t / 2, 92 * sx, 64 * sy, t), BOX, wall);
+      for(const e of [16, 104]) put("side", M.at(X + e * sx, Y + 74 * sy, zc, 4 * sx, 64 * sy, D), BOX, wall);
+      put("side", M.at(X + 60 * sx, Y + 74 * sy, zc - D / 2 - 1.2 * k, rib * sx, 64.5 * sy, 2.5 * k), RIBBON, { gloss: .5 }); for(const e of [14, 106]) put("side", M.at(X + e * sx, Y + 74 * sy, zc, 2.5 * k, 64.5 * sy, rib * sx), RIBBON, { gloss: .5 });
+
+      if(open){                                   /* tissue paper, right up to the brim */
+        put("side", M.at(X + 60 * sx, Y + 67 * sy, zc, 86 * sx, 30 * sy, D * .92), rgb("#fff1f5"));
+        for(let i = 0; i < 54; i++){ const q = dice(i + 5), a = q() * 2 - 1, b = q() * 2 - 1, up = clamp(off * 5, 0, 1); put("tissue", chain(M.at(X + (60 + a * 39) * sx, Y + (53 - q() * 3 * up) * sy, zc + b * D * .36), M.ry(q() * 6), M.rx(q() * 6), M.at(0, 0, 0, (7 + q() * 4) * sx)), [[1, .97, .98], rgb("#ffd9e6"), rgb("#fff0c2")][i % 3], { gloss: .05, glow: .12 }); }
+      }
+
+      /* the lid: on, or thrown up and over and lying against the side of the box */
+      const T = clamp(off / .85, 0, 1), fly = open ? T : 0, land = [X + 141 * sx, G - 21 * sx, zc + D * .42], from = [X + 60 * sx, Y + 36 * sy, zc];
+      const e = fly, P = from.map((v, i) => v + (land[i] - v) * e); P[1] -= Math.sin(e * Math.PI) * p * k * .95 * (1 - e * .35); P[2] += Math.sin(Math.min(1, e * 1.25) * Math.PI) * D * 1.15 + (e < .5 ? e * D : (1 - e) * D);     /* round behind, never across the letter */
+      const L = chain(M.at(...P), M.rz(e * (1.18 + 6.2832) - (e >= 1 ? 6.2832 : 0)), M.ry(e * .34)), big = D * 1.06;
+      if(!open || fly > 0){
+        put("lid", chain(L, M.at(0, 0, 0, 104 * sx, 20 * sy, big)), LID, { gloss: .3 }); put("side", chain(L, M.at(0, 0, 0, 16.5 * sx, 21 * sy, big * 1.012)), RIBBON, { gloss: .5 }); put("side", chain(L, M.at(0, 0, 0, 105.5 * sx, 21 * sy, 16.5 * sx)), RIBBON, { gloss: .5 });
+        for(const q of [-1, 1]){
+          put("bow", chain(L, M.at(0, -13 * sy, -2 * sx), M.ry(q > 0 ? .22 : Math.PI - .22), M.rz(-.42), M.at(0, 0, 0, 40 * sx, 44 * sy, 40 * sx)), RIBBON, { gloss: .6 });
+          put("tail", chain(L, M.at(0, -11 * sy, -6 * sx), M.ry(q > 0 ? .5 : Math.PI - .5), M.rz(.10), M.rx(-.5), M.at(0, 0, 0, 34 * sx, 40 * sy, 34 * sx)), RIBBON, { gloss: .5 });
+        }
+        put("ball", chain(L, M.at(0, -14 * sy, -4 * sx, 8 * sx, 7.4 * sy, 8 * sx)), mix(RIBBON, [1, .7, .1], .3), { gloss: .55 });
+      }
+
+      /* who was in it */
+      const him = world.querySelector(".newcomer .friend"); if(him) st.friend(him, zc, { free: .5 });
+      const mum = world.querySelector(".mum .friend"); if(mum) st.friend(mum, zc - D / 2, { on: G });      /* level with the front of the box, or the floor hides its feet */
+      const pic = world.querySelector(":scope > .pic");
+      if(pic) pictured(st, thing, pic, zc - D * .2, false);
+
+      /* stars out of the box, once */
+      if(open && !st.calm && off < 1.9) for(let i = 0; i < 20; i++){
+        const q = dice(i + 60), a = (q() - .5) * 2.5, v = 1.5 + q() * 1.1, g = off * 1.05, x = X + 60 * sx + Math.sin(a) * v * g * p * k * .72, y = Y + 40 * sy - (Math.cos(a) * v * g - 1.35 * g * g) * p * k * .95, fade = clamp((1.9 - off) * 2, 0, 1), s2 = (3.2 + q() * 3) * sx * fade;
+        if(y < G) put("star", chain(M.at(x, y, zc + (.15 + q() * .8) * D), M.rz(off * 3 + i), M.ry(off * 4 + i), M.at(0, 0, 0, s2)), rgb(["#ffd44d", "#ef6f8a", "#5aa9c9", "#7cc06f"][i % 4]), { gloss: .5, glow: .2 });
+      }
+    }
+  };
+}
+/* Made by tools/parts.mjs: where the letter begins in "Kometz Beis, bo", and where "bo" does, in seconds. */
+export const PARTS = {
+ "alef": [0.54, 1.21],
+ "ayin": [0.48, 1.07],
+ "beis": [0.55, 1.56],
+ "ches": [0.52, 1.21],
+ "chof": [0.47, 1.12],
+ "daled": [0.5, 1.62],
+ "fei": [0.61, 1.2],
+ "gimmel": [0.63, 1.69],
+ "hei": [0.5, 1.26],
+ "kof": [0.55, 1.3],
+ "kuf": [0.55, 1.31],
+ "lamed": [0.56, 1.53],
+ "mem": [0.54, 1.26],
+ "nun": [0.56, 1.28],
+ "pei": [0.51, 1.13],
+ "reish": [0.52, 1.05],
+ "samech": [0.51, 1.36],
+ "shin": [0.53, 1.36],
+ "sin": [0.67, 1.35],
+ "sof": [0.48, 1.3],
+ "tes": [0.56, 1.35],
+ "tof": [0.75, 1.31],
+ "tzadik": [0.55, 1.46],
+ "veis": [0.58, 1.48],
+ "vov": [0.53, 1.3],
+ "yud": [0.47, 0.98],
+ "zayin": [0.53, 1.54]
+};
+/* The path: which places he is shown, and when the day is over. Only rules in here, no
+ * pictures (land.js draws it) and no storage (app.js keeps it).
+ *
+ * He plays one round, comes back to the path, and it splits: his favourite one way, the
+ * next thing the other. Nothing is locked, nothing is counted where he can see it, and
+ * nothing he has is ever taken away. When his minutes for the day are up, the letters go to sleep.
+ *
+ *   - His favourite is learned from what he plays, never typed in or guessed from his age.
+ *   - "Next" means new, not harder. How hard the letters are is learn.js's business.
+ *   - Not in the mood for the next thing? After he has walked past it twice, it is
+ *     something else, and it comes round again later.
+ *   - One of the places is always a game where he finds letters. After the honey,
+ *     where nothing is asked, all of them are.
+ *   - They change sides after every round. Boys of three tap a side as well as a thing: one
+ *     who always took the same side had bubbles 120 times out of 120, and it was called his
+ *     favourite. Now the side can't choose for him.
+ *   - The minutes are the ones he plays: not on the path, not with the screen off, not when
+ *     nobody has touched it for a while. They never stop a round. He gets to the end of it, and
+ *     then it is night: no countdown and no warning, which are harder on a small child than
+ *     an end that simply comes (docs/teaching-model.md, 6e).
+ *   - A round he leaves half way changes nothing: the same places are there.
+ *   - A place that is `shut` isn't shown yet. That is only ever the siddur, and only until he knows two letters by themselves
+ *     (joins() in learn.js). Once it is open it stays open. */
+export const GAMES = ["pop", "honey", "blast", "train"];
+export const FINDS = ["pop", "blast", "train"];
+export const CHOICES = [2, 3, 4], MINUTES = [5, 10, 15, 20, 30, 0], USUAL = 10;      /* 0: no bedtime */
+const finds = g => FINDS.includes(g);
+
+const FADE = .9,         /* what he played long ago counts for less: he is three, it changes */
+      CLEAR = .5,        /* and a new favourite has to be clearly ahead, or the places would keep swapping */
+      SHY = 2;           /* this many times walked past, and it is something else */
+
+export const fresh = () => ({ day: "", step: 0, used: 0, been: [], line: [...GAMES], score: {}, fav: "", last: "", shy: 0, side: 0, tree: 0, grew: "" });
+
+/* what was saved, or as much of it as makes sense */
+export function load(p){
+  const s = fresh(); if(!p || typeof p !== "object") return s;
+  for(const k of ["day", "grew"]) if(typeof p[k] === "string") s[k] = p[k];
+  for(const k of ["step", "used", "shy", "side", "tree"]) s[k] = Math.max(0, p[k] | 0);
+  for(const k of ["fav", "last"]) if(GAMES.includes(p[k])) s[k] = p[k];
+  if(Array.isArray(p.line)) s.line = [...new Set([...p.line.filter(g => GAMES.includes(g)), ...GAMES])];
+  if(Array.isArray(p.been)) s.been = p.been.filter(g => GAMES.includes(g)).slice(-9);
+  for(const g of GAMES){ const v = p.score && Number(p.score[g]); if(v > 0 && v < 1e3) s.score[g] = v; }
+  return s;
+}
+
+/* a day's minutes: what was saved, or what goes with the rounds there were until 24 December 2026 */
+export const minutes = s => MINUTES.includes(s.minutes) ? s.minutes : s.rounds === 0 ? 0 : USUAL;
+
+/* A new day starts a new walk, from the same two places he was left with. */
+export function morning(p, day){ if(p.day === day) return false; p.day = day; p.step = p.used = 0; p.been = []; return true; }
+
+const best = (p, of) => [...of].sort((a, b) => (p.score[b] || 0) - (p.score[a] || 0))[0];      /* the first of equals */
+
+/* { places: the ones the path leads to, in the order they stand, next: the new one among them, back: the one he has just come from, if he may
+   want it again and it is not one of them } */
+export function offer(p, many = 2, shut = []){
+  if(many >= GAMES.length) return { places: [...GAMES], next: "", back: "" };
+  const calm = p.last && !finds(p.last), ok = g => !shut.includes(g) && (!calm || finds(g));
+  const fav = p.fav || GAMES[0], first = ok(fav) ? fav : best(p, FINDS.filter(g => !shut.includes(g)));
+  const line = p.line.filter(g => g !== first && ok(g)), places = [first, finds(first) ? line[0] : line.find(finds)];
+  if(many > 2){ const more = p.last && ok(p.last) && !places.includes(p.last) ? p.last : line.find(g => !places.includes(g)); if(more) places.push(more); }
+  const next = places[1], turn = places.length > 2 ? [0, 1, 2, 0, 2, 1][p.side % 6] : p.side % 2; places.push(...places.splice(0, turn));
+  return { places, next, back: p.last && finds(p.last) && !places.includes(p.last) ? p.last : "" };
+}
+
+/* He has played a round of it, to the end. */
+export function finished(p, game, many = 2, shut = []){
+  if(!GAMES.includes(game)) return;
+  const next = offer(p, many, shut).next, last = g => { p.line = [...p.line.filter(x => x !== g), g]; };
+  if(many < GAMES.length){
+    if(game === next) p.shy = 0;
+    else if(++p.shy >= SHY){ last(next); p.shy = 0; }
+  }
+  last(game);
+  for(const g in p.score) p.score[g] *= FADE;
+  p.score[game] = (p.score[game] || 0) + 1;
+  const top = best(p, GAMES); if(!p.fav || p.score[top] > (p.score[p.fav] || 0) + CLEAR) p.fav = top;
+  p.been = [...p.been.slice(-8), game]; p.last = game; p.step++; p.side = (p.side + 1) % 6;      /* 6 goes into twos and threes */
+}
+
+/* `ms` of playing, whole seconds of it: the rest waits for next time */
+let left = 0;
+export function spend(p, ms){ left += ms; const s = Math.floor(left / 1000); left -= s * 1000; p.used += s; }
+
+/* The end of the path. The tree there grows once a day, and only ever grows. */
+export const over = (p, most) => most > 0 && p.used >= most * 60;
+export function grow(p){ if(p.grew === p.day) return false; p.grew = p.day; p.tree++; return true; }
+/* 0 in the morning, 1 when it is time to sleep: how low the sun is */
+export const late = (p, most) => most > 0 ? Math.min(1, p.used / 60 / most) : 0;
+/* only a grown-up can do this one */
+export function again(p){ p.step = p.used = 0; p.been = []; }
+/* what he rides past on the way to the next two: the last two different ones, the latest first */
+export const passed = p => [...new Set([...p.been].reverse())].slice(0, 2);
+/* and what it looks like where he gets to. Another place after every round, and another first one every day */
+export const VIEWS = ["meadow", "farm", "autumn", "snow"], view = p => VIEWS[(p.step + p.tree) % VIEWS.length];
+/* how big the tree is, of its full size: quick at first, so he can see it, and it never stops */
+export const tall = n => .34 + .66 * (1 - Math.exp(-n / 16));
 /* Pop — a bubble machine.
  *
  * This is a toy first and a lesson second, and the order matters. Bubbles keep
@@ -29,6 +234,7 @@ import { makeBird } from "./bird.js";
 import { makeDeep } from "./deep.js";
 import { listening, wordFor, friend, jiggle, picture, suitFor, print } from "./art.js";
 import { follow } from "./tell.js";
+import { bare, takes, withNek } from "./letters.js";
 
 /* Soap-bubble colours: sunshine, coral, mint, lavender, sky, peach, blossom. */
 const HUES = [48, 8, 152, 272, 199, 27, 330];
@@ -44,7 +250,11 @@ export function makePop(app){
   const asked = listening(app.$("#popAsk"));
 
   let items = [], target = null, last = null, caught = 0;
-  let bySound = false, group = [];     /* asked by its sound? and the letters he chooses between */
+  let bySound = false, group = [];     /* asked by how it reads? and the letters he chooses between */
+  /* "Kometz Daled, do": then every letter in the water has its kometz under it, so that he sees what he hears (31 December 2026: until then
+     it came only once he had found the right one). `target`, `group` and b.ch are what is to be seen. What she says and what
+     is counted goes by the letter itself: its() is that, and seen() the other way round */
+  let kometz = false; const its = c => kometz ? bare(c) : c, seen = c => kometz && takes(bare(c), "kometz") ? withNek(bare(c), "kometz") : c;
   let bird = null, deep = null;        /* deep: the same bubbles drawn in 3D, unless that is switched off */
   let raf = 0, prev = 0, sinceSpawn = 0;
   const q = makeAsk(app, V.mayStop);              /* what counts as an answer: ask.js */
@@ -291,7 +501,7 @@ export function makePop(app){
      from how well he knows this letter and how he is doing (learn.js). */
   function choose(){
     const s = app.state;
-    ({ ch: target, sound: bySound, group } = L.question(s, last));
+    ({ ch: target, sound: bySound, group } = L.question(s, last)); kometz = bySound && target.length < 2; target = seen(target); group = group.map(seen);
   }
 
   /* She is about to ask. Letters that are not part of the question float on as
@@ -505,7 +715,7 @@ export function makePop(app){
     return {
       name(){ if(bySaid) follow(f, ch, { reduced: app.reduced }); jiggle(f, app.reduced); },      /* with its kometz, when that is how she says it */
       read(){ follow(f, ch, { reduced: app.reduced }); },
-      word(){ if(suit) f.classList.add("dressed"); else el.insertAdjacentHTML("beforeend", picture(wordFor(ch))); },
+      word(){ if(suit) f.classList.add("dressed"); else el.insertAdjacentHTML("beforeend", picture(wordFor(bare(ch)))); },
       /* into the row. Resolves when it has landed */
       away(){
         return gone || (gone = (async () => {
@@ -554,30 +764,30 @@ export function makePop(app){
        the game felt dead between questions. */
     if(!b.ch){ burst(b, false); if(!live) V.reactIfQuiet("pop"); return; }      /* while she is asking it only pops: no word that sounds like an answer */
 
-    if(live) q.among(inSight()); const how = live ? q.tap(b.ch) : "idle";
+    if(live) q.among(inSight()); const how = live ? q.tap(its(b.ch)) : "idle";
     /* she is in the middle of saying something about a letter: it wobbles, and she finishes */
     /* she had only got to "Where is the...": she says who he touched, and asks again */
     if(how === "told"){ if(parked()) settle(); V.say(V.nameClip(b.ch)); soon(AGAIN); return; }
-    if(how === "early" || how === "idle" && !V.label(b.ch)){ if(how === "idle"){ S.drop(); q.hold(b.ch); } if(parked()) settle(); return; }
+    if(how === "early" || how === "idle" && !V.label(b.ch)){ if(how === "idle"){ S.drop(); q.hold(its(b.ch)); } if(parked()) settle(); return; }
     /* she has not asked for anything yet: it pops and says what it was */
     if(how === "idle"){ burst(b, false); return; }
 
     if(how === "wrong"){
       S.bonk();                                       /* it only wobbles: the one she wants is still out there */
       if(parked()) settle();
-      V.say(...V.called(b.ch, !!bySound));            /* it says what it is, the whole of it */
+      V.say(...V.called(its(b.ch), !!bySound));       /* it says what it is, the whole of it */
       soon(AGAIN);                                    /* and then she asks again, and shows him if he needs it: see card() */
       return;
     }
 
     live = false;
     app.state.round++;
-    last = target;
+    const ch = last = its(target);
     app.save();
 
     burst(b, true);
     S.sparkle();
-    const it = meet(b.ch, b, b.ch.length > 1 || bySound && V.kometzClip(b.ch));
+    const it = meet(b.ch, b, b.ch.length > 1);
     asked.show(null);
     const sound = bySound;
     choose();
@@ -588,7 +798,7 @@ export function makePop(app){
     clearTimeout(askT);
     const me = life;
     Promise.all([
-      V.found(b.ch, sound, V.cheer(app.state.praise, q.how, q.need()), app.state.sayWord ? V.wordLines(b.ch, L.card(app.state.hist, b.ch).box < L.APART) : null, it.name, it.word, !sound && L.hears(app.state, b.ch) && it.read),
+      V.found(ch, sound, V.cheer(app.state.praise, q.how, q.need()), app.state.sayWord ? V.wordLines(ch, L.card(app.state.hist, ch).box < L.APART) : null, it.name, it.word, !sound && L.hears(app.state, ch) && it.read),
       V.wait(app.reduced ? 0 : 1300)
     ]).then(async () => {
       if(me !== life) return;
@@ -619,7 +829,7 @@ export function makePop(app){
     if(document.hidden) return;
     if(V.talking()){ V.keep(); return soon(350); }
     if(!live){
-      live = true; q.start(target, bySound, true, group.length);
+      live = true; q.start(its(target), bySound, true, group.length);
       clearOthers();
     } else if(unanswered > 1) q.helped = true;      /* she has asked twice and he has had a good while */
     if(!targetUp()){
@@ -631,11 +841,11 @@ export function makePop(app){
     /* and with only the right one up it isn't a question: whatever he taps is right */
     const others = group.filter(c => c !== target); if(others.length && !others.some(near)){ make(others[Math.floor(Math.random() * others.length)], parked()); if(parked()) settle(); }
     const me = life, was = target;
-    const still = () => me === life && live && was === target, card = () => { if(still()){ asked.show(q.face(), !q.shown()); if(q.helped) glow(); } };      /* as she says it, not before: the name and the letter together */
-    const owed = q.held(c => items.some(b => b.ch === c && inReach(b)));
-    if(owed){ press(items.find(b => b.ch === owed && inReach(b))); await V.say(V.nameClip(owed)); await V.wait(300); if(!still()) return; if(V.talking() || document.hidden) return soon(350); }
-    asked.show(q.face(), !q.heard || !q.shown());          /* the ear, until she says it: then he sees it and hears it together */
-    const ok = await V.question(target, bySound, q.asking(still), card);
+    const still = () => me === life && live && was === target, card = () => { if(still()){ asked.show(seen(q.face()), !q.shown()); if(q.helped) glow(); } };      /* as she says it, not before: the name and the letter together */
+    const owed = q.held(c => items.some(b => b.ch && its(b.ch) === c && inReach(b)));
+    if(owed){ press(items.find(b => b.ch && its(b.ch) === owed && inReach(b))); await V.say(V.nameClip(seen(owed))); await V.wait(300); if(!still()) return; if(V.talking() || document.hidden) return soon(350); }
+    asked.show(seen(q.face()), !q.heard || !q.shown());          /* the ear, until she says it: then he sees it and hears it together */
+    const ok = await V.question(its(target), bySound, q.asking(still), card);
     if(!still()) return;
     if(!ok) return soon(AGAIN);
     if(++unanswered < 3) soon(8000);
@@ -2822,7 +3032,7 @@ body:not([data-who=big]) #popAsk.chip{font-size:clamp(34px,8.6vmin,64px);border-
 #panel label{display:block;font-size:13px;font-weight:700;margin:16px 0 6px}
 #panel input[type=text]{width:100%;font:inherit;font-size:16px;padding:10px 12px;
   border:2px solid var(--card-edge);border-radius:10px;background:#fff;color:var(--ink)}
-.letters{display:grid;grid-template-columns:repeat(auto-fit,minmax(36px,1fr));gap:6px;margin-top:6px}
+.letters{display:grid;direction:rtl;grid-template-columns:repeat(auto-fit,minmax(36px,1fr));gap:6px;margin-top:6px}      /* the letters go from right to left, in the settings too */
 .letters button{min-height:40px;padding:4px 0 2px;
   border:2px solid var(--card-edge);background:#fff;color:var(--ink-soft);border-radius:10px;cursor:pointer}
 .letters button[aria-pressed=true]{background:var(--good);border-color:var(--good);color:#fff}
@@ -2830,13 +3040,13 @@ body:not([data-who=big]) #popAsk.chip{font-size:clamp(34px,8.6vmin,64px);border-
 .letters.neks{grid-template-columns:repeat(auto-fit,minmax(74px,1fr))}.letters.neks button{font:600 12.5px/1.2 var(--font-ui,inherit);padding:4px 2px 7px}.letters.neks span{display:block;height:46px}.letters.neks svg{height:100%;overflow:visible;font-family:var(--font-letter);font-weight:800}.letters.neks button:disabled{opacity:.5}.letters.neks button[aria-pressed=true]:disabled{opacity:1}
 .letters button.coming{border-style:dashed;border-color:var(--good);color:var(--ink)}
 #ladder{list-style:none;margin:10px 0 0;padding:0;border:2px solid var(--card-edge);border-radius:12px;background:#fff}
-#ladder li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;padding:9px 12px}
+#ladder li{display:grid;grid-template:auto 1fr/1fr auto;gap:2px 12px;padding:9px 12px}
 #ladder li+li{border-top:1px solid var(--card-edge)}
 #ladder b{font-size:13.5px} #ladder span{grid-column:1;font-size:12.5px;color:var(--ink-soft);line-height:1.4}
-#ladder div{grid-column:2;grid-row:1/3;display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;max-width:190px}
+#ladder div{grid-column:2;grid-row:1/3;align-self:center;display:flex;flex-wrap:wrap;gap:4px;direction:rtl;max-width:190px}
 #ladder .none b{color:var(--ink-soft);font-weight:600}
 #ladder i,#order i{min-width:26px;padding:2px 3px 1px;border-radius:8px;text-align:center;background:var(--good);color:#fff}#ladder .sign,#order .sign{display:block;height:25px;width:auto;margin:auto}#order .sign{height:22px}
-#order{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+#order{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;direction:rtl}
 #order i{background:#fff;color:var(--ink-soft);min-width:22px}
 #order i:first-child{color:var(--ink);box-shadow:0 0 0 2px var(--good)}
 .seg{display:flex;gap:6px;margin-top:6px}
@@ -2983,9 +3193,18 @@ body:not([data-who=big]) #popAsk.chip{font-size:clamp(34px,8.6vmin,64px);border-
    Everybody under the tree with their eyes shut. Drawn by bedtime() in land.js; without 3D
    it is the same page with a flat tree and a moon. */
 #night{position:absolute;inset:0;overflow:hidden}
-#night .beds{position:absolute;left:5%;right:5%;bottom:calc(5% + env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap-reverse;justify-content:center;gap:2.2dvh 3.4vw}
-.sleeper{padding:0;border:0;background:none;cursor:pointer;width:min(19vw,10.5dvh);height:calc(min(19vw,10.5dvh)*1.3)}
-@media (min-aspect-ratio:1/1){.sleeper{width:min(10vw,20dvh);height:calc(min(10vw,20dvh)*1.3)}#night .beds{flex-wrap:nowrap;gap:2.2vw}}
+/* in rows, from the right, like the letters on the wall of the cheder. --w is how wide one is, and a new letter now and then makes them all a little smaller */
+#night .beds{--w:min(19vw,10.5dvh);--c:4;position:absolute;left:0;right:0;bottom:calc(5% + env(safe-area-inset-bottom,0px));display:grid;direction:rtl;grid-template-columns:repeat(var(--c),var(--w));justify-content:center;gap:1.9dvh 3.4vw}
+#night .beds[data-n="1"]{--c:1}#night .beds[data-n="2"]{--c:2}#night .beds[data-n="3"]{--c:3}
+#night .beds:is([data-n="9"],[data-n="15"]){--w:min(14.6vw,8.4dvh);--c:5;gap:1.3dvh 2.8vw}
+#night .beds[data-n="24"]{--w:min(12.4vw,6.5dvh);--c:6;gap:1dvh 2.4vw}
+#night .beds[data-n="32"]{--w:min(10.8vw,5.3dvh);--c:7;gap:.8dvh 2vw}
+.sleeper{padding:0;border:0;background:none;cursor:pointer;width:var(--w);height:calc(var(--w)*1.3)}
+@media (min-aspect-ratio:1/1){
+  #night .beds,#night .beds[data-n]{--w:min(9.4vw,20dvh);grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:var(--w);gap:2.1vw}#night .beds[data-n="9"]{--w:min(8.5vw,18dvh)}
+  #night .beds[data-n="15"]{--w:min(9vw,14.5dvh);--c:8}#night .beds[data-n="24"]{--w:min(6.3vw,14.5dvh);--c:12}#night .beds[data-n="32"]{--w:min(6.6vw,10.4dvh);--c:11}
+  #night .beds:is([data-n="15"],[data-n="24"],[data-n="32"]){grid-auto-flow:row;grid-template-columns:repeat(var(--c),var(--w));gap:1.6dvh 1.5vw}
+}
 #scHome.night:not(.real){background:linear-gradient(#26366f,#6f6aa8 46%,#3f6b52 46.2%,#335a45)}
 #scHome.night .sleeper .shut{stroke:#fff3dc}
 #scHome.night:not(.real) .moon{position:absolute;right:14%;top:9%;width:13vmin;height:13vmin;border-radius:50%;background:#fff6d8;box-shadow:0 0 40px #fff6d899}
@@ -4203,7 +4422,7 @@ import * as Year from "./year.js";
 import { deed, atDoor, byRail, ROUND } from "./deeds.js";
 import { makeAsk } from "./ask.js";
 import { takes, withNek } from "./letters.js";
-import { friend, jiggle, photo, picture, suitFor, wordFor, word, fitted, onWagon, under, BOARD, onBoard, HUES } from "./art.js";
+import { friend, jiggle, point, photo, picture, suitFor, wordFor, word, fitted, onWagon, under, BOARD, onBoard, HUES } from "./art.js";
 import { follow, yourTurn } from "./tell.js";
 import { real } from "./stage.js";
 import { railway } from "./rail.js";
@@ -4407,9 +4626,12 @@ export function makeTrain(app){
     const s = app.state;
     const read = target.length > 1;      /* with a nekudah: the whole of it, or just how it reads if that is what this train was made up for */
     q.start(target, read ? !spelling && target === wanted ? sound : true : !spelling && L.bySound(s, target) && !left.some(c => L.sameReading(c, target)), fair && !(read && spelling) && (!spelling || s.set.includes(target) && L.card(s.hist, target).box < L.SOUND), left.length);
+    /* "Kometz Daled, do": then they all have their kometz under them while she asks, so that he sees what he hears. And by name they are plain */
+    if(!read) for(const f of crowd) if(!f.gone) kometz(f, q.sound);
     askFor(target);
     nudgeLater();
   }
+  const kometz = (f, on) => { const svg = f.el.firstChild, c = on && takes(f.ch, "kometz") ? withNek(f.ch, "kometz") : f.ch; if(svg.dataset.ch !== c) point(svg, c, c.length > 1); };
   async function askFor(ch){
     const me = life;
     const mine = ++asks, still = () => me === life && phase === "load" && ch === target && mine === asks;
@@ -4476,7 +4698,7 @@ export function makeTrain(app){
     const read = () => follow(w.seat.firstChild, f.ch, { off: f.ch.length < 2, reduced: app.reduced });
     w.taken = true;
     const spoken = V.found(f.ch, asked, real ? V.cheer(s.praise, q.how, q.need()) : null, s.sayWord ? V.wordLines(f.ch, L.card(s.hist, f.ch).box < L.APART) : null,
-      () => { if(f.ch.length > 1){ reads = true; if(w.full) read(); } else if(w.full) jiggle(w.seat.firstChild, app.reduced); }, () => { due = true; if(w.full) showWord(w); },
+      () => { if(f.ch.length > 1 || asked){ reads = true; if(w.full) read(); } else if(w.full) jiggle(w.seat.firstChild, app.reduced); }, () => { due = true; if(w.full) showWord(w); },
       !asked && L.hears(s, f.ch) && (() => { reads = true; if(w.full) read(); }));          /* the rest sparkle: praise every time would only hold him up, and the last one was no choice at all */
     nudgeLater();
 

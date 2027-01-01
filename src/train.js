@@ -40,7 +40,7 @@ import * as Year from "./year.js";
 import { deed, atDoor, byRail, ROUND } from "./deeds.js";
 import { makeAsk } from "./ask.js";
 import { takes, withNek } from "./letters.js";
-import { friend, jiggle, photo, picture, suitFor, wordFor, word, fitted, onWagon, under, BOARD, onBoard, HUES } from "./art.js";
+import { friend, jiggle, point, photo, picture, suitFor, wordFor, word, fitted, onWagon, under, BOARD, onBoard, HUES } from "./art.js";
 import { follow, yourTurn } from "./tell.js";
 import { real } from "./stage.js";
 import { railway } from "./rail.js";
@@ -244,9 +244,12 @@ export function makeTrain(app){
     const s = app.state;
     const read = target.length > 1;      /* with a nekudah: the whole of it, or just how it reads if that is what this train was made up for */
     q.start(target, read ? !spelling && target === wanted ? sound : true : !spelling && L.bySound(s, target) && !left.some(c => L.sameReading(c, target)), fair && !(read && spelling) && (!spelling || s.set.includes(target) && L.card(s.hist, target).box < L.SOUND), left.length);
+    /* "Kometz Daled, do": then they all have their kometz under them while she asks, so that he sees what he hears. And by name they are plain */
+    if(!read) for(const f of crowd) if(!f.gone) kometz(f, q.sound);
     askFor(target);
     nudgeLater();
   }
+  const kometz = (f, on) => { const svg = f.el.firstChild, c = on && takes(f.ch, "kometz") ? withNek(f.ch, "kometz") : f.ch; if(svg.dataset.ch !== c) point(svg, c, c.length > 1); };
   async function askFor(ch){
     const me = life;
     const mine = ++asks, still = () => me === life && phase === "load" && ch === target && mine === asks;
@@ -313,7 +316,7 @@ export function makeTrain(app){
     const read = () => follow(w.seat.firstChild, f.ch, { off: f.ch.length < 2, reduced: app.reduced });
     w.taken = true;
     const spoken = V.found(f.ch, asked, real ? V.cheer(s.praise, q.how, q.need()) : null, s.sayWord ? V.wordLines(f.ch, L.card(s.hist, f.ch).box < L.APART) : null,
-      () => { if(f.ch.length > 1){ reads = true; if(w.full) read(); } else if(w.full) jiggle(w.seat.firstChild, app.reduced); }, () => { due = true; if(w.full) showWord(w); },
+      () => { if(f.ch.length > 1 || asked){ reads = true; if(w.full) read(); } else if(w.full) jiggle(w.seat.firstChild, app.reduced); }, () => { due = true; if(w.full) showWord(w); },
       !asked && L.hears(s, f.ch) && (() => { reads = true; if(w.full) read(); }));          /* the rest sparkle: praise every time would only hold him up, and the last one was no choice at all */
     nudgeLater();
 

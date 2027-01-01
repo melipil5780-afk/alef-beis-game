@@ -29,6 +29,7 @@ import { makeBird } from "./bird.js";
 import { makeDeep } from "./deep.js";
 import { listening, wordFor, friend, jiggle, picture, suitFor, print } from "./art.js";
 import { follow } from "./tell.js";
+import { bare, takes, withNek } from "./letters.js";
 
 /* Soap-bubble colours: sunshine, coral, mint, lavender, sky, peach, blossom. */
 const HUES = [48, 8, 152, 272, 199, 27, 330];
@@ -44,7 +45,11 @@ export function makePop(app){
   const asked = listening(app.$("#popAsk"));
 
   let items = [], target = null, last = null, caught = 0;
-  let bySound = false, group = [];     /* asked by its sound? and the letters he chooses between */
+  let bySound = false, group = [];     /* asked by how it reads? and the letters he chooses between */
+  /* "Kometz Daled, do": then every letter in the water has its kometz under it, so that he sees what he hears (31 December 2026: until then
+     it came only once he had found the right one). `target`, `group` and b.ch are what is to be seen. What she says and what
+     is counted goes by the letter itself: its() is that, and seen() the other way round */
+  let kometz = false; const its = c => kometz ? bare(c) : c, seen = c => kometz && takes(bare(c), "kometz") ? withNek(bare(c), "kometz") : c;
   let bird = null, deep = null;        /* deep: the same bubbles drawn in 3D, unless that is switched off */
   let raf = 0, prev = 0, sinceSpawn = 0;
   const q = makeAsk(app, V.mayStop);              /* what counts as an answer: ask.js */
@@ -291,7 +296,7 @@ export function makePop(app){
      from how well he knows this letter and how he is doing (learn.js). */
   function choose(){
     const s = app.state;
-    ({ ch: target, sound: bySound, group } = L.question(s, last));
+    ({ ch: target, sound: bySound, group } = L.question(s, last)); kometz = bySound && target.length < 2; target = seen(target); group = group.map(seen);
   }
 
   /* She is about to ask. Letters that are not part of the question float on as
@@ -505,7 +510,7 @@ export function makePop(app){
     return {
       name(){ if(bySaid) follow(f, ch, { reduced: app.reduced }); jiggle(f, app.reduced); },      /* with its kometz, when that is how she says it */
       read(){ follow(f, ch, { reduced: app.reduced }); },
-      word(){ if(suit) f.classList.add("dressed"); else el.insertAdjacentHTML("beforeend", picture(wordFor(ch))); },
+      word(){ if(suit) f.classList.add("dressed"); else el.insertAdjacentHTML("beforeend", picture(wordFor(bare(ch)))); },
       /* into the row. Resolves when it has landed */
       away(){
         return gone || (gone = (async () => {
@@ -554,30 +559,30 @@ export function makePop(app){
        the game felt dead between questions. */
     if(!b.ch){ burst(b, false); if(!live) V.reactIfQuiet("pop"); return; }      /* while she is asking it only pops: no word that sounds like an answer */
 
-    if(live) q.among(inSight()); const how = live ? q.tap(b.ch) : "idle";
+    if(live) q.among(inSight()); const how = live ? q.tap(its(b.ch)) : "idle";
     /* she is in the middle of saying something about a letter: it wobbles, and she finishes */
     /* she had only got to "Where is the...": she says who he touched, and asks again */
     if(how === "told"){ if(parked()) settle(); V.say(V.nameClip(b.ch)); soon(AGAIN); return; }
-    if(how === "early" || how === "idle" && !V.label(b.ch)){ if(how === "idle"){ S.drop(); q.hold(b.ch); } if(parked()) settle(); return; }
+    if(how === "early" || how === "idle" && !V.label(b.ch)){ if(how === "idle"){ S.drop(); q.hold(its(b.ch)); } if(parked()) settle(); return; }
     /* she has not asked for anything yet: it pops and says what it was */
     if(how === "idle"){ burst(b, false); return; }
 
     if(how === "wrong"){
       S.bonk();                                       /* it only wobbles: the one she wants is still out there */
       if(parked()) settle();
-      V.say(...V.called(b.ch, !!bySound));            /* it says what it is, the whole of it */
+      V.say(...V.called(its(b.ch), !!bySound));       /* it says what it is, the whole of it */
       soon(AGAIN);                                    /* and then she asks again, and shows him if he needs it: see card() */
       return;
     }
 
     live = false;
     app.state.round++;
-    last = target;
+    const ch = last = its(target);
     app.save();
 
     burst(b, true);
     S.sparkle();
-    const it = meet(b.ch, b, b.ch.length > 1 || bySound && V.kometzClip(b.ch));
+    const it = meet(b.ch, b, b.ch.length > 1);
     asked.show(null);
     const sound = bySound;
     choose();
@@ -588,7 +593,7 @@ export function makePop(app){
     clearTimeout(askT);
     const me = life;
     Promise.all([
-      V.found(b.ch, sound, V.cheer(app.state.praise, q.how, q.need()), app.state.sayWord ? V.wordLines(b.ch, L.card(app.state.hist, b.ch).box < L.APART) : null, it.name, it.word, !sound && L.hears(app.state, b.ch) && it.read),
+      V.found(ch, sound, V.cheer(app.state.praise, q.how, q.need()), app.state.sayWord ? V.wordLines(ch, L.card(app.state.hist, ch).box < L.APART) : null, it.name, it.word, !sound && L.hears(app.state, ch) && it.read),
       V.wait(app.reduced ? 0 : 1300)
     ]).then(async () => {
       if(me !== life) return;
@@ -619,7 +624,7 @@ export function makePop(app){
     if(document.hidden) return;
     if(V.talking()){ V.keep(); return soon(350); }
     if(!live){
-      live = true; q.start(target, bySound, true, group.length);
+      live = true; q.start(its(target), bySound, true, group.length);
       clearOthers();
     } else if(unanswered > 1) q.helped = true;      /* she has asked twice and he has had a good while */
     if(!targetUp()){
@@ -631,11 +636,11 @@ export function makePop(app){
     /* and with only the right one up it isn't a question: whatever he taps is right */
     const others = group.filter(c => c !== target); if(others.length && !others.some(near)){ make(others[Math.floor(Math.random() * others.length)], parked()); if(parked()) settle(); }
     const me = life, was = target;
-    const still = () => me === life && live && was === target, card = () => { if(still()){ asked.show(q.face(), !q.shown()); if(q.helped) glow(); } };      /* as she says it, not before: the name and the letter together */
-    const owed = q.held(c => items.some(b => b.ch === c && inReach(b)));
-    if(owed){ press(items.find(b => b.ch === owed && inReach(b))); await V.say(V.nameClip(owed)); await V.wait(300); if(!still()) return; if(V.talking() || document.hidden) return soon(350); }
-    asked.show(q.face(), !q.heard || !q.shown());          /* the ear, until she says it: then he sees it and hears it together */
-    const ok = await V.question(target, bySound, q.asking(still), card);
+    const still = () => me === life && live && was === target, card = () => { if(still()){ asked.show(seen(q.face()), !q.shown()); if(q.helped) glow(); } };      /* as she says it, not before: the name and the letter together */
+    const owed = q.held(c => items.some(b => b.ch && its(b.ch) === c && inReach(b)));
+    if(owed){ press(items.find(b => b.ch && its(b.ch) === owed && inReach(b))); await V.say(V.nameClip(seen(owed))); await V.wait(300); if(!still()) return; if(V.talking() || document.hidden) return soon(350); }
+    asked.show(seen(q.face()), !q.heard || !q.shown());          /* the ear, until she says it: then he sees it and hears it together */
+    const ok = await V.question(its(target), bySound, q.asking(still), card);
     if(!still()) return;
     if(!ok) return soon(AGAIN);
     if(++unanswered < 3) soon(8000);

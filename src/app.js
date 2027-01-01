@@ -8,7 +8,7 @@ import { makeTrain }  from "./train.js";
 import { makeHoney }  from "./honey.js";
 import { makeBlast }  from "./blast.js";
 import { friend, jiggle, sign, word, HUES } from "./art.js";
-import { idOf, withNek } from "./letters.js";
+import { idOf, nekOf, withNek } from "./letters.js";
 import { makeDeep }   from "./deep.js";
 import { makeStage, real } from "./stage.js";
 import { rideFor, meadow, bedtime } from "./land.js";
@@ -62,6 +62,7 @@ const blank = () => ({
     town: R.fresh(),          /* every letter with every nekudah, for five and six and for somebody learning it late: rows.js */
     gave: "", coins: 0,       /* the day he last put a coin in the pushka on his path, and how many there have been */
     deeds: 0,                 /* homes the Mitzvah Tank has been to: deeds.js */
+    siyum: [],                /* the ends of the road he has been to: "letters", "nekudos" (L.siyum) */
     path: P.fresh(),          /* where he is on it, what he likes best, and how tall his tree is: path.js */
     choose: 2,                /* places he chooses between: 2, 3 or all four */
     minutes: P.USUAL,         /* of playing in a day, then the letters go to sleep. 0: they never do */
@@ -96,9 +97,10 @@ const app = {
 const host = $("#scHome"), tiles = [...host.querySelectorAll("[data-game]")], pal = $("#pal"), night = $("#night");
 let openFrom = 0, settleBy = 0;      /* until when a tap on the path chooses nothing */
 let arriving = null,          /* he has just come from a game: { walk, seen: the places that were there before } */
+    evening = false,          /* a grown-up is having a look at how the day ends, from the settings: nothing of it is counted */
     every = false;            /* all of them and no bedtime, whatever the settings say: for the tests */
 const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].join("-"); };      /* his day, not Greenwich's: toISOString() started tomorrow at suppertime */
-const asleep = () => !every && P.over(app.state.path, app.state.minutes);
+const asleep = () => !every && (evening || P.over(app.state.path, app.state.minutes));
 const shut = s => app.who === "small" && !s.kometz && !L.joins(s) ? ["blast"] : [];      /* a letter by itself first, and then with its kometz: see path.js */
 let arrived = 0;
 /* his tank, for the simple pictures: with 3D it is a real one (land.js). It is turned round on the page, so its name is turned round here */
@@ -154,20 +156,41 @@ function pushka(owes){
 app.season = () => looking || Year.season(new Date());
 app.yomtov = id => { looking = id ? Year.look(id) : null; app.show("home"); };
 app.grows = () => land && land.grows ? land.grows() : [];      /* where the trees are: for the checks */
-/* The end of the path. The tree grows, one after another they shut their eyes, and she says
-   "All done!": here, and nowhere else. */
-const MOST = 7;
+/* The end of the day. The tree grows, and everybody he has is under it, in the order of the Alef-Beis, from the right. "All done!", she says,
+   and then good night to them, one after another: "Alef. Beis. Veis. Gimmel." Whoever she calls gives a hop and shuts its eyes, and up in the
+   tree a light goes on for it. So every day ends with the Alef-Beis the way it goes, as far as he has got with it. Nothing is asked of him.
+   He may touch one (it opens its eyes and says who it is), or go. While she is calling them it waits till she has said the one she is on: whoever
+   hops is whoever he hears. Once he has four nekudos (SIGNS) they are called every other night.
+   The night that every letter is his is a siyum, and so is the night of the last nekudah (siyum() in learn.js): then nobody shuts his eyes
+   until all of them have been called, "You did it!", and it rains confetti. */
+const BEDS = [1, 2, 3, 4, 8, 9, 15, 24, 32], HOP = 520, SIGNS = 4;      /* so many to a page: style.css has how big they are */
 function sleep(p, letters, came){
-  const was = P.tall(p.tree), grew = P.grow(p), tree = P.tall(p.tree), beds = night.querySelector(".beds"), fresh = !!(came && came.walk) && !app.reduced; if(grew) app.save();
-  beds.innerHTML = ""; night.style.setProperty("--tree", grew ? was : tree); requestAnimationFrame(() => night.style.setProperty("--tree", tree));
-  letters.slice(-MOST).forEach((c, i) => {
+  const s = app.state, small = app.who === "small", was = P.tall(p.tree), grew = !evening && P.grow(p), tree = P.tall(p.tree), beds = night.querySelector(".beds"), fresh = !!(came && came.walk) && !app.reduced; if(grew) app.save();
+  const feast = came && small ? L.siyum(s) : "", neks = L.neksOf(s), signs = feast ? feast === "nekudos" : small && neks.length >= SIGNS && p.tree % 2 === 1, who = L.inOrder(signs ? neks.map(id => withNek("\u05D0", id)) : letters), way = { tree, was: grew ? was : tree, fresh, lit: who.map(() => came ? 0 : 1), feast: 0 };
+  let calling = false, touched = null;      /* touched: whom he touched while she was calling another one */
+  beds.innerHTML = ""; beds.dataset.n = BEDS.find(n => n >= who.length) || 32; night.style.setProperty("--tree", grew ? was : tree); requestAnimationFrame(() => night.style.setProperty("--tree", tree));
+  const line = who.map((c, i) => {
     const b = document.createElement("button"); b.type = "button"; b.className = "sleeper"; b.setAttribute("aria-label", "Letter " + c); b.innerHTML = friend(c, HUES[(i * 2 + 1) % HUES.length]);
-    const f = b.firstChild, shut = on => f.classList.toggle("asleep", on); let nap = setTimeout(() => shut(true), fresh ? 1700 + i * 420 : 0);
-    b.addEventListener("pointerdown", e => { e.preventDefault(); clearTimeout(nap); shut(false); b.hopped = performance.now(); if(host.classList.contains("real") === false) jiggle(f, app.reduced); V.label(c); nap = setTimeout(() => shut(true), 2200); });
-    beds.appendChild(b);
+    const f = b.firstChild, me = { name: signs ? V.nekClip(nekOf(c)) : V.letterClip(c), called: !came, nap: 0, shut: on => f.classList.toggle("asleep", on), hop(){ b.hopped = performance.now(); if(!host.classList.contains("real")) jiggle(f, app.reduced); } }; me.shut(!came);
+    b.addEventListener("pointerdown", e => { e.preventDefault(); clearTimeout(me.nap); me.shut(false); if(calling) touched = me; else { me.hop(); if(!V.talking()) V.blurt(me.name); } me.nap = setTimeout(() => me.shut(me.called), 2200); });
+    beds.appendChild(b); return me;
   });
-  pack = real(app, "home", host, bedtime(host, { tree, was: grew ? was : tree, fresh }));
-  if(came){ const here = beds.firstChild; V.wait(fresh ? 1500 : 500).then(() => V.next(() => app.current === "home" && beds.firstChild === here, "prompt-alldone")); }
+  pack = real(app, "home", host, bedtime(host, way)); if(!came) return;
+  const here = beds.firstChild, still = () => app.current === "home" && beds.firstChild === here && !night.hidden, called = (me, i) => { me.called = !feast; way.lit[i] = performance.now(); if(!feast) me.nap = setTimeout(() => me.shut(true), HOP); };
+  V.ready(...line.map(me => me.name));
+  (async () => {
+    await V.wait(fresh ? 1500 : 500); if(!feast) await V.next(still, "prompt-alldone");
+    const call = async me => { await V.done(); while(document.hidden && still()) await V.wait(400); if(!still()) return false; const t = performance.now(), whole = await V.say(me.hop, me.name); await V.wait(HOP - (performance.now() - t)); return whole; };
+    calling = true;
+    for(const [i, me] of line.entries()){
+      const he = touched; touched = null; if(he && he !== me){ clearTimeout(he.nap); he.shut(false); await call(he); he.nap = setTimeout(() => he.shut(he.called), HOP); }
+      for(let n = 0; n < 3 && still(); n++) if(await call(me) || n > 1){ called(me, i); break; }      /* cut off: once more. Without sound they take turns all the same */
+      if(!still()) return;
+    }
+    calling = false; if(!feast) return;
+    if(!evening){ s.siyum.push(feast); app.save(); } way.feast = performance.now(); S.sparkle(); S.patter(); for(const me of line) me.hop();
+    await V.next(still, "cheer-9"); await V.wait(app.reduced ? 700 : 3000); await V.next(still, "prompt-alldone"); if(still()) line.forEach((me, i) => { me.called = true; me.nap = setTimeout(() => me.shut(true), i * 70); });
+  })();
 }
 /* A game has come to the end of a round, and she has finished what she was saying. */
 app.roundOver = game => {
@@ -184,7 +207,7 @@ function first(){ L.begin(app.state, app.who === "small" ? L.FIRST : L.START_SET
 /* His letters from the very beginning. The switches stay as they are. */
 function startOver(raw){
   try { localStorage.setItem(keyOf(app.who) + "/before", raw); } catch {}
-  Object.assign(app.state, { hist: {}, set: [], soon: [], off: [], recent: [], since: 0, nekSince: 0, did: 0, round: 0, lastDay: "", parcelDay: "", tiredOn: "", forgive: true, rest: null, run: null, neks: [], nekSoon: [], nekOff: [], lit: {}, town: R.fresh(), read: [] });
+  Object.assign(app.state, { hist: {}, set: [], soon: [], off: [], recent: [], since: 0, nekSince: 0, did: 0, round: 0, lastDay: "", parcelDay: "", tiredOn: "", forgive: true, rest: null, run: null, neks: [], nekSoon: [], nekOff: [], lit: {}, town: R.fresh(), read: [], siyum: [] });
   first();
 }
 
@@ -225,7 +248,7 @@ try {
     s.tiredOn = p.tiredOn || ""; s.fresh = p.fresh | 0; s.forgive = p.forgive !== false; s.rest = p.rest ? { calm: p.rest.calm | 0 } : null;
     s.path = P.load(p.path); s.deeds = Math.max(0, p.deeds | 0); s.coins = Math.max(0, p.coins | 0); s.gave = typeof p.gave === "string" ? p.gave : "";
     s.choose = P.CHOICES.includes(p.choose) ? p.choose : 2; s.minutes = P.minutes(p);
-    s.started = !!p.started; s.greeted = p.greeted || ""; s.glad = p.glad || ""; s.town = R.load(p.town); s.read = Array.isArray(p.read) ? p.read.filter(x => typeof x === "string") : [];
+    s.siyum = Array.isArray(p.siyum) ? p.siyum.filter(x => typeof x === "string") : []; s.started = !!p.started; s.greeted = p.greeted || ""; s.glad = p.glad || ""; s.town = R.load(p.town); s.read = Array.isArray(p.read) ? p.read.filter(x => typeof x === "string") : [];
     /* Everything before then was a grown-up trying it out, and she asked for it to start
        from the beginning. Once, and the old progress is put aside, not thrown away. */
     if(p.lastDay && !p.clean) startOver(raw);
@@ -431,7 +454,7 @@ function drawLetters(){
 /* What he is on with every letter, hardest thing first, and what comes next. */
 function refreshProgress(){
   const s = app.state, next = L.upcoming(s);
-  $("#report").textContent = L.report(s); $("#together").textContent = L.together(s);
+  $("#road").textContent = L.road(s); $("#report").textContent = L.report(s); $("#together").textContent = L.together(s);
   const chips = cs => cs.map(c => `<i title="${L.spell(c)}">${sign(c)}</i>`).join("");
   $("#ladder").innerHTML = L.LEVELS.map((l, i) => {
     if(!s.sounds && l.from === L.SOUND) return "";
@@ -499,7 +522,7 @@ function drawPath(){
 }
 for(const [id, key] of [["#chooseSeg", "choose"], ["#minutesSeg", "minutes"]]) $(id).addEventListener("click", e => { const b = e.target.closest("button[data-n]"); if(!b) return; app.state[key] = +b.dataset.n; app.save(); drawPath(); if(app.current === "home") app.show("home"); });
 $("#pathAgain").addEventListener("click", () => { P.again(app.state.path); app.save(); closePanel(); if(app.current === "home") app.show("home"); });
-$("#opens").addEventListener("click", e => { const b = e.target.closest("[data-open]"); if(!b || !app.state.started) return; closePanel(); open(b.dataset.open); });
+$("#opens").addEventListener("click", e => { const b = e.target.closest("[data-open]"); if(!b || !app.state.started) return; closePanel(); if(b.dataset.open !== "night") return open(b.dataset.open); evening = true; arriving = { walk: true, seen: null }; app.show("home"); });
 
 /* what the calendar brings, any of it, for a grown-up who wants to see */
 for(const y of [Year.SHABBOS, ...Year.YEAR]){ const b = document.createElement("button"); b.type = "button"; b.textContent = y.name; b.dataset.yom = y.id; $("#yoms").append(b); }
@@ -526,7 +549,7 @@ let openedAt = 0;
 function openPanel(){
   calm();
   openedAt = Date.now();
-  if(app.state.started) home();        /* or the game talks on behind the settings */
+  evening = false; if(app.state.started) home();        /* or the game talks on behind the settings */
   $("#hold").hidden = true;
   $("#said").textContent = "";
   panel.hidden = false;                /* before it is filled: the chart asks how wide it may be */
