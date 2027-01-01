@@ -647,7 +647,9 @@ export function road(s){
   const come = (n, m, what) => (n < m ? `${n} of the ${m} ${what} ${n === 1 ? "has" : "have"} come so far` : `All ${m} ${what} have come`), many = (n, m) => n === m && n > 1 ? "all of them are" : n ? n + (n > 1 ? " are" : " is") : "none is";
   /* in the first days there can't be one yet: then it says so, and not that he knows none */
   return come(s.set.length, all.length, "letters") + (sure ? ", and " + many(sure, s.set.length) + " still known from one day to the next. " : ". It takes a few days to see which of them stay. ") +
-    (neks.length > 1 ? come(neks.length, NEK.length, "nekudos") + ", and " + many(own, neks.length) + " known." : `The nekudos begin with the kometz, and the others come once ${lettersFirst(s)} letters are known well.`);
+    (neks.length > 1 ? come(neks.length, NEK.length, "nekudos") + ", and " + many(own, neks.length) + " known." : `The nekudos begin with the kometz, and the others come once ${lettersFirst(s)} letters are known well.`) +
+    /* both siyumim: this is the end of it, and a grown-up wants to know what now */
+    ((s.siyum || []).includes("nekudos") ? " That is the whole road, from the first alef to the last nekudah. The games keep going over it, so that it stays. What comes next is reading every letter with every nekudah: that is the game for ages 5 to 6, at the top of this page." : "");
 }
 
 /* The same for the nekudos: how he is with each he has, and when the next one comes */

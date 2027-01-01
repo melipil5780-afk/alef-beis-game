@@ -29,6 +29,11 @@ const $ = sel => document.querySelector(sel);
 const KEY = "alef-beis/v1", WHO = "alef-beis/who", VERSIONS = ["small", "big", "late"], keyOf = who => who === "small" ? KEY : KEY + "/" + who;
 const kept = k => { try { return localStorage.getItem(k); } catch { return null; } }, started = who => { try { return !!JSON.parse(kept(keyOf(who)) || "{}").started; } catch { return false; } };
 
+/* All of it is kept on the device. But on an iPhone or an iPad a page in the browser loses what it has saved once nobody has touched it
+   for seven days of using the browser (webkit.org/tracking-prevention), and this road takes months. From the Home Screen it is kept. So a
+   grown-up is told: on the opening while the child is at the beginning, and in the settings always, because it starts from nothing there */
+const forgets = "standalone" in navigator && !navigator.standalone && navigator.maxTouchPoints > 1, EARLY = 4;
+
 const blank = () => ({
     set: [],                  /* the letters he has. Every one of them came by parcel */
     soon: [],                 /* ones a grown-up asked for: they come next */
@@ -117,10 +122,11 @@ function path(){
     t.hidden = dark || n < 0 && g !== back; t.style.order = split ? n < 0 ? 9 : n : "";
     if(split) t.dataset.slot = n < 0 ? "back" : n; else delete t.dataset.slot;
     t.classList.toggle("born", !!(split && came && came.seen && !came.seen.includes(g))); }
-  decorate(split, back, came);
+  const busy = decorate(split, back, came);
   if(dark) return sleep(p, letters, came);
   /* he may still be tapping away at the game he was in: he sees where he is before a tap chooses for him */
   const ride = came && came.walk && split && !app.reduced, past = P.passed(p), took = !ride ? 0 : app.state.flat ? 1.4 : rideFor(past.length);
+  if(split && !busy) greet(came && came.walk ? took * 1000 + 200 : 400);
   openFrom = came && came.walk ? performance.now() + (ride ? took * 1000 - 350 : 700) : 0; settleBy = openFrom && openFrom + 1600;      /* with no ride (all four places, or less movement) too */
   /* the newest letter he has walks with him, and the others are at home in the places */
   const with_ = letters[letters.length - 1]; if(split){ pal.innerHTML = CART + friend(with_, HUES[letters.length % HUES.length]); pal.classList.toggle("ride", !!(came && came.walk) && !app.reduced); }
@@ -140,16 +146,20 @@ function decorate(split, back, came){
   for(const t of stand){ if(t === "pushka"){ deck.append(pushka(owes)); continue; } const b = document.createElement("button"); b.type = "button"; b.className = "deco"; b.dataset.thing = t; b.setAttribute("aria-label", Year.CALLED[t] || t); b.innerHTML = `<img src="art/things/${t}.webp" alt="" draggable="false">`;
     const says = [V.has(WORDS[t] || "word-" + t), V.has(yom.clip)].filter(Boolean); let n = 0; V.ready(...says);
     b.addEventListener("pointerdown", e => { e.preventDefault(); if(leaping) return; b.at = performance.now(); b.classList.remove("hop"); void b.offsetWidth; b.classList.add("hop"); S.toy(t); if(says.length && !V.talking()) V.say(says[n++ % says.length]); }); deck.append(b); }
-  if(owes && stand.includes("pushka") && !asked && !(came && came.walk) && V.has("pushka-start")){ asked = true; const box = deck.querySelector("[data-want]"); V.wait(700).then(() => V.next(() => app.current === "home" && deck.contains(box) && box.dataset.want, "pushka-start")); return; }
-  const here = yom; if(!yom || s.greeted === today() || looking || came && came.walk || !V.has(yom.clip)) return;
-  s.greeted = today(); app.save(); V.wait(400).then(() => V.next(() => app.current === "home" && yom === here, here.clip));
+  if(owes && stand.includes("pushka") && !asked && !(came && came.walk) && V.has("pushka-start")){ asked = true; const box = deck.querySelector("[data-want]"); V.wait(700).then(() => V.next(() => app.current === "home" && !leaping && deck.contains(box) && box.dataset.want, "pushka-start")); return true; }
+}
+/* "Good Shabbos!", by herself, once a day. The pushka goes first, for tzedakah comes before the candles: then it is when the coin is in. Somebody
+   who went past the pushka hears it when he is back on the path. (Until 1 January 2027 the pushka had the first word every day, and there was no second) */
+async function greet(ms){
+  const s = app.state, here = yom, due = () => here && yom === here && app.current === "home" && !leaping && !looking && s.greeted !== today() && V.has(here.clip); if(!due()) return;
+  await V.wait(ms); await V.done(); if(due() && await V.say(here.clip)){ s.greeted = today(); app.save(); }      /* cut off by his tap on a game: then he hears it the next time */
 }
 /* A coin, and she says so; every tenth time it is full. The rest of that day it only gives a hop */
 let asked = false;
 function pushka(owes){
   const b = document.createElement("button"), s = app.state; b.type = "button"; b.className = "deco"; b.dataset.thing = "pushka"; b.setAttribute("aria-label", owes ? "The pushka: give tzedakah" : "The pushka"); b.innerHTML = `<img src="art/things/pushka.webp" alt="" draggable="false">`; if(owes) b.dataset.want = "1";
   b.addEventListener("pointerdown", e => { e.preventDefault(); if(leaping) return; b.classList.remove("hop"); void b.offsetWidth; b.classList.add("hop"); if(!b.dataset.want){ b.at = performance.now() - 620; return S.hop(); }
-    delete b.dataset.want; b.at = performance.now(); b.setAttribute("aria-label", "The pushka"); s.gave = today(); s.coins++; app.save(); S.hop(); setTimeout(() => S.coin(), app.reduced ? 0 : 560); V.wait(app.reduced ? 100 : 700).then(() => V.next(() => app.current === "home" && deck.contains(b), V.has(s.coins % 10 ? "pushka-in" : "pushka-full"))); });
+    delete b.dataset.want; b.at = performance.now(); b.setAttribute("aria-label", "The pushka"); s.gave = today(); s.coins++; app.save(); S.hop(); setTimeout(() => S.coin(), app.reduced ? 0 : 560); V.wait(app.reduced ? 100 : 700).then(() => V.next(() => app.current === "home" && deck.contains(b), V.has(s.coins % 10 ? "pushka-in" : "pushka-full"))).then(() => greet(250)); });
   return b;
 }
 /* any of them, whatever the day is */
@@ -575,7 +585,7 @@ function drawTown(){
   $("#streetsNow").textContent = [streetNews(s, open, can), left.length && `Still to record: ${left.map(id => NEKS[id]).join(", ")} (npm run record).`].filter(Boolean).join(" ");
 }
 function fill(){
-  warn.textContent = "";
+  warn.textContent = ""; $("#keep").hidden = !forgets;
   for(const b of $("#whoSeg").children) b.setAttribute("aria-pressed", b.dataset.who === app.who ? "true" : "false"); $("#whoNow").textContent = WHOSE[app.who]; $("#panelDone").textContent = app.who === "late" ? "Back to the lessons" : "Back to the games";
   if(app.who === "big") drawTown();
   drawLetters();
@@ -605,7 +615,7 @@ panel.addEventListener("click", e => { /* the finger that opened it is still com
 const start = $("#start"), go = $("#go");
 let hello = null, going = 0, met = null;
 function title(){
-  app.current = "start"; Tune.want(true); start.hidden = false; $(".hello").innerHTML = [["א", 28], ["\uFB31", 205], ["ג", 145]].map(([c, h]) => `<i>${friend(c, h)}</i>`).join("");      /* the three who are there without 3D. With it, open.js has its own */
+  app.current = "start"; Tune.want(true); start.hidden = false; $(".keep").hidden = !forgets || app.who !== "small" || app.state.set.length > EARLY; $(".hello").innerHTML = [["א", 28], ["\uFB31", 205], ["ג", 145]].map(([c, h]) => `<i>${friend(c, h)}</i>`).join("");      /* the three who are there without 3D. With it, open.js has its own */
   pack = real(app, "start", start, app.hello = hello = opening(start));
   /* "soon": only its sky and grass, till it is drawn. The simple picture is for where it can't be, or if it takes for ever */
   const simple = () => start.classList.remove("soon"); if(app.state.flat) simple(); else { makeStage().then(simple); setTimeout(simple, 8000); }
@@ -615,6 +625,8 @@ go.addEventListener("click", () => {
   /* It is the one for three and four until a grown-up says something else in the settings. More than one of them
      has played on this tablet: whose turn is it? */
   app.state.started = true; app.save(); const theirs = VERSIONS.filter(started), several = theirs.length > 1;
+  /* and please not to be cleared when the tablet is full. Nobody sees this but in Firefox, which would ask him about it */
+  if(navigator.storage?.persist && !/firefox/i.test(navigator.userAgent)) navigator.storage.persist().catch(() => {});
   for(const b of document.querySelectorAll("#who [data-who]")) b.hidden = !theirs.includes(b.dataset.who);
   app.save();
   warm();
