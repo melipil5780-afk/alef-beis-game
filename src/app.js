@@ -101,7 +101,7 @@ let arriving = null,          /* he has just come from a game: { walk, seen: the
     every = false;            /* all of them and no bedtime, whatever the settings say: for the tests */
 const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].join("-"); };      /* his day, not Greenwich's: toISOString() started tomorrow at suppertime */
 const asleep = () => !every && (evening || P.over(app.state.path, app.state.minutes));
-const shut = s => app.who === "small" && !s.kometz && !L.joins(s) ? ["blast"] : [];      /* a letter by itself first, and then with its kometz: see path.js */
+const shut = s => app.who === "small" && !s.kometz && !L.several(s) ? ["blast"] : [];      /* a letter by itself first, and then with its kometz: see path.js */
 let arrived = 0;
 /* his tank, for the simple pictures: with 3D it is a real one (land.js). It is turned round on the page, so its name is turned round here */
 const CART = `<svg class="cart" viewBox="0 0 220 100" aria-hidden="true"><path d="M9 52V14" stroke="#d7dce3" stroke-width="3"/><path d="M9 14h24v15H9z" fill="#ff8a2a"/><path d="M4 50h102V26q0-5 5-5h54q8 0 12 7l18 32 13 4q6 3 6 11v15H4z" fill="#f7fafd"/><rect x="14" y="56" width="84" height="21" rx="4" fill="#f6b93b"/><rect x="4" y="47" width="102" height="7" rx="3.5" fill="#1f6fd0"/><rect x="4" y="84" width="210" height="6" fill="#1f6fd0"/><path d="M4 81.5h210" stroke="#ffc928" stroke-width="2"/><path d="M154 57V31h13l15 26z" fill="#8fd0ee"/><rect x="116" y="28" width="28" height="54" rx="4" fill="#dfe9f6"/><rect x="120" y="32" width="20" height="21" rx="3" fill="#8fd0ee"/><path d="M168 15l16-7v18l-16-6z" fill="#ffc928"/><rect x="104" y="0" width="60" height="21" rx="5" fill="#1f6fd0"/><rect x="107" y="3" width="54" height="15" rx="3" fill="#fff"/><g transform="scale(-1 1)" fill="#1f6fd0">${word("מצוה", -134, 14.2, 8)}</g>${[28, 180].map(x => `<circle cx="${x}" cy="85" r="15" fill="#2b2e34"/><circle cx="${x}" cy="85" r="8.5" fill="#d7dce3"/>`).join("")}</svg>`;
@@ -125,7 +125,7 @@ function path(){
   /* the newest letter he has walks with him, and the others are at home in the places */
   const with_ = letters[letters.length - 1]; if(split){ pal.innerHTML = CART + friend(with_, HUES[letters.length % HUES.length]); pal.classList.toggle("ride", !!(came && came.walk) && !app.reduced); }
   const rest = letters.filter(c => c !== with_), at = p.step * 2 % Math.max(1, rest.length), others = all ? letters : rest.length ? [...rest.slice(at), ...rest.slice(0, at)] : letters;
-  pack = real(app, "home", host, land = meadow(host, others, app.last, split ? { yom, rails: byRail(s.deeds), late: P.late(p, s.minutes), tree: P.tall(p.tree), walk: !!ride, past, view: P.view(p), seed: p.step + p.tree, born: tiles.filter(t => t.classList.contains("born")).map(t => t.dataset.game), ducks: !!(came && came.walk) && Math.random() < .3 } : { rails: byRail(s.deeds) }));
+  pack = real(app, "home", host, land = meadow(host, others, app.last, split ? { yom, plain: app.who === "small" && !s.kometz, rails: byRail(s.deeds), late: P.late(p, s.minutes), tree: P.tall(p.tree), walk: !!ride, past, view: P.view(p), seed: p.step + p.tree, born: tiles.filter(t => t.classList.contains("born")).map(t => t.dataset.game), ducks: !!(came && came.walk) && Math.random() < .3 } : { rails: byRail(s.deeds), plain: app.who === "small" && !s.kometz }));
   clearTimeout(arrived); host.classList.toggle("riding", !!ride); host.style.setProperty("--ride", took - .2 + "s");
   if(ride){ drives(took - .4, 120); arrived = setTimeout(() => host.classList.remove("riding"), took * 1000 + 100); }
 }
@@ -226,6 +226,7 @@ try {
     for(const k of ["neks", "nekSoon", "nekOff"]) if(Array.isArray(p[k])) s[k] = p[k].filter(id => id !== "kometz" && L.NEK.includes(id));
     s.lit = p.lit && typeof p.lit === "object" ? p.lit : {};
     s.kometz = p.kometz == null ? (p.round | 0) > 0 : !!p.kometz;      /* whoever played before 31 December 2026 has met it */
+    if(!s.kometz) for(const a of Object.values(s.hist)) a.read ??= 0;      /* so nothing has been read to him with it (hears() in learn.js) */
     s.auto = p.auto !== false;
     if(!p.recent){                       /* saved before the levels: any he has never met come by parcel */
       s.set = s.set.filter(c => L.card(s.hist, c).seen);
@@ -423,7 +424,7 @@ function drawNekudos(){
 function nekNews(s){
   const left = L.NEK.filter(id => id !== "kometz" && !s.readable.includes(id)), more = left.length === L.NEK.length - 1 ? "The other nekudos come once you have recorded their rows (npm run record)." : L.nekPlan(s) || (left.length ? `Still to record: ${left.map(id => NEKS[id]).join(", ")}.` : s.neks.length < L.NEK.length - 1 ? "" : s.neks.every(id => L.card(s.hist, id).box >= L.KNOWN) ? "All nine nekudos are known. The town, for ages 5 to 6, takes every letter with every one of them." : "All nine nekudos are in play.");
   const on = s.neks.map(id => `${NEKS[id]}: ${L.LEVELS[L.levelOf(L.card(s.hist, id).box)].name.toLowerCase().replace("with a kometz", "by how it reads")}, read with ${(s.lit[id] || "").length} letters.`);
-  return [s.kometz ? "" : "Kometz comes first. It says who it is in the siddur, once two letters are found by ear.", ...on, more].filter(Boolean).join(" ");
+  return [s.kometz ? "" : "Kometz comes first. It says who it is in the siddur, once " + (s.auto !== false && s.set.length < L.START_SET ? "the first four letters have come and three of them are found by ear." : L.withNekudos(s.set).length > L.SEVERAL ? "three of the letters are found by ear." : "the letters are found by ear."), ...on, more].filter(Boolean).join(" ");
 }
 function drawLetters(){
   drawNekudos();

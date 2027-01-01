@@ -10,7 +10,7 @@
  * counts as an answer is in ask.js, the same as in the bubbles and the train.
  *
  * The very first time, the kometz says who it is, by itself, before it goes to any letter. And only letters he already
- * finds by ear are here, as soon as there are two (joins() in learn.js): the letter by itself, the nekudah by itself, and then the two.
+ * finds by ear are here (joins() in learn.js), once he knows several (several(), there too): the letter by itself, the nekudah by itself, and then the two.
  *
  * Once he has another nekudah the question turns round now and then. One letter stands there, and
  * two or three nekudos are his to give: "Patach Beis, ba". With the wrong one under it the letter

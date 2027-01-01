@@ -19,8 +19,8 @@
  *     then it is night: no countdown and no warning, which are harder on a small child than
  *     an end that simply comes (docs/teaching-model.md, 6e).
  *   - A round he leaves half way changes nothing: the same places are there.
- *   - A place that is `shut` isn't shown yet. That is only ever the siddur, and only until he knows two letters by themselves
- *     (joins() in learn.js). Once it is open it stays open. */
+ *   - A place that is `shut` isn't shown yet. That is only ever the siddur, and only until he knows several letters by themselves
+ *     (several() in learn.js). Once the kometz has said who it is there, it stays open. */
 export const GAMES = ["pop", "honey", "blast", "train"];
 export const FINDS = ["pop", "blast", "train"];
 export const CHOICES = [2, 3, 4], MINUTES = [5, 10, 15, 20, 30, 0], USUAL = 10;      /* 0: no bedtime */

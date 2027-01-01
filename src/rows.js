@@ -181,7 +181,7 @@ export function answer(s, c, ok, tapped = null, helped = false, group = null, ki
 /* and what he knows here he knows in the meadow, where the four games go by learn.js */
 function sync(s, c){
   const t = s.town, ch = bare(c), up = (key, box) => { const h = s.hist[key] || (s.hist[key] = L.blank()); if(h.box < box){ h.box = box; h.seen = Math.max(h.seen | 0, 1); } };
-  if(isLit(t, ch) || rowOf(c) !== NAMES && isLit(t, c)){ if(!s.set.includes(ch)) s.set.push(ch); up(ch, isLit(t, withNekSafe(ch)) ? 9 : 6); }
+  if(isLit(t, ch) || rowOf(c) !== NAMES && isLit(t, c)){ if(!s.set.includes(ch)) s.set.push(ch); const k = isLit(t, withNekSafe(ch)); up(ch, k ? 9 : 6); if(k) s.hist[ch].read ||= 1; }
   if(litOf(t, "kometz")) s.kometz = true;      /* they have met: no need to say who it is again (blast.js) */
   s.neks = openRows(s).filter(r => r !== NAMES && r !== "kometz" && litOf(t, r) >= 6); for(const id of s.neks) up(id, Math.min(9, Math.round(share(t, id) * 9)));
 }

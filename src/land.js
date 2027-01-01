@@ -138,7 +138,7 @@ export const CANDY = ["#ef4f6b", "#3d9fe0", "#49b85c", "#a45fe0", "#ff8a2a", "#f
 
 /* way: what the path has to show. { late: how low the sun is, tree: how tall, walk: he has just
    come from a game, past: the games he rides past then, the latest first, view: what it looks like here, born: the places that were not there before, ducks: today's surprise,
-   rails: it is the Mitzvah Train's turn, and not the tank's } */
+   rails: it is the Mitzvah Train's turn, and not the tank's, plain: he hasn't met the kometz yet, so the letter over the siddur has none and the two signs beside it are by themselves } */
 export function meadow(host, letters, last = "pop", way = {}){
   let st, G = 0, far = 0, made = "", stuff = [], unit = 100, rest = [], jump = null, home = null, end = null, t0 = 0, track = null, stop = 0, doors = {}, trip = null, gone = [], pan = 0;
   const V = VIEW[way.view] || VIEW.meadow, RIDE = way.walk ? rideFor((way.past || []).length) : 0, COL = { tree: V.tree.map(rgb), bush: (V.bush || V.tree).map(rgb), bloom: V.bloom.map(rgb), a: rgb(V.a), b: rgb(V.b) };
@@ -154,7 +154,7 @@ export function meadow(host, letters, last = "pop", way = {}){
   const spring = t => t <= 0 ? 0 : 1 - Math.exp(-t * 7) * Math.cos(t * 13);
   const who = document.createElement("div"); /* never the same letter in two places: with a few letters the bubbles have none */
   const less = spots.length - letters.length, wants = ["blast", "train", "honey", "pop"], gets = less > 0 ? [...spots].sort((a, b) => wants.indexOf(a.game) - wants.indexOf(b.game)) : spots;      /* with only a few letters it is the siddur that must have one */
-  gets.slice(0, letters.length).forEach((s, i) => { who.innerHTML = friend(letters[i] + (s.game === "blast" ? KOMETZ : ""), HUE[s.game]); s.svg = who.firstElementChild; });
+  gets.slice(0, letters.length).forEach((s, i) => { who.innerHTML = friend(letters[i] + (s.game === "blast" && !way.plain ? KOMETZ : ""), HUE[s.game]); s.svg = who.firstElementChild; });
   /* the games behind him, further and further back. The one that is still there to go back to is there already */
   const behind = (way.past || []).filter(g => !spots.some(p => p.slot === "back" && p.game === g)).map(game => ({ game, slot: "past", q: 0, v: 0, svg: null, el: null }));
 

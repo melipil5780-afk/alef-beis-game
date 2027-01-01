@@ -126,8 +126,8 @@ export const PARTS = {
  *     then it is night: no countdown and no warning, which are harder on a small child than
  *     an end that simply comes (docs/teaching-model.md, 6e).
  *   - A round he leaves half way changes nothing: the same places are there.
- *   - A place that is `shut` isn't shown yet. That is only ever the siddur, and only until he knows two letters by themselves
- *     (joins() in learn.js). Once it is open it stays open. */
+ *   - A place that is `shut` isn't shown yet. That is only ever the siddur, and only until he knows several letters by themselves
+ *     (several() in learn.js). Once the kometz has said who it is there, it stays open. */
 export const GAMES = ["pop", "honey", "blast", "train"];
 export const FINDS = ["pop", "blast", "train"];
 export const CHOICES = [2, 3, 4], MINUTES = [5, 10, 15, 20, 30, 0], USUAL = 10;      /* 0: no bedtime */
@@ -1487,7 +1487,7 @@ export function answer(s, c, ok, tapped = null, helped = false, group = null, ki
 /* and what he knows here he knows in the meadow, where the four games go by learn.js */
 function sync(s, c){
   const t = s.town, ch = bare(c), up = (key, box) => { const h = s.hist[key] || (s.hist[key] = L.blank()); if(h.box < box){ h.box = box; h.seen = Math.max(h.seen | 0, 1); } };
-  if(isLit(t, ch) || rowOf(c) !== NAMES && isLit(t, c)){ if(!s.set.includes(ch)) s.set.push(ch); up(ch, isLit(t, withNekSafe(ch)) ? 9 : 6); }
+  if(isLit(t, ch) || rowOf(c) !== NAMES && isLit(t, c)){ if(!s.set.includes(ch)) s.set.push(ch); const k = isLit(t, withNekSafe(ch)); up(ch, k ? 9 : 6); if(k) s.hist[ch].read ||= 1; }
   if(litOf(t, "kometz")) s.kometz = true;      /* they have met: no need to say who it is again (blast.js) */
   s.neks = openRows(s).filter(r => r !== NAMES && r !== "kometz" && litOf(t, r) >= 6); for(const id of s.neks) up(id, Math.min(9, Math.round(share(t, id) * 9)));
 }

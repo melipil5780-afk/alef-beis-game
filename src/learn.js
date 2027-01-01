@@ -112,7 +112,7 @@ export const STAGES = {
 };
 export const stageOf = n => STAGES[n] || STAGES[3];
 
-export function blank(){ return {box:0, seen:0, right:0, wrong:0, last:-99}; }
+export function blank(){ return {box:0, seen:0, right:0, wrong:0, last:-99, read:0}; }
 
 /* A nekudah has a card of its own, by its name, just like a letter: "ba" is about the patach (see THE NEKUDOS) */
 export const keyOf = c => c.length === 1 ? c : NEK.includes(c) ? c : nekOf(c);
@@ -150,7 +150,7 @@ export const withNekudos = set => { const l = set.filter(c => !ENDS.includes(c))
    find it and one to feed it). */
 export function bySound(s, c){
   const { box, right, wrong } = card(s.hist, c);
-  return s.kometz !== false && vowels(s, c) && box >= SOUND && (box < APART || (right + wrong) % 2 === 1);
+  return s.kometz !== false && vowels(s, c) && box >= SOUND && !untold(s, c) && (box < APART || (right + wrong) % 2 === 1);
 }
 /* And before that he hears it. Once he finds a letter by ear she also reads it to him with its
    kometz, every other time, taking turns with its word. Only to listen to: she doesn't ask for it
@@ -163,11 +163,24 @@ export function bySound(s, c){
    Menachem Av 5742; docs/teaching-model.md, 6k). From 24 to 31 December 2026 he heard "Kometz Beis,
    bo" the first time he ever met a beis. The kometz says who it is in the siddur (blast.js), or comes by parcel to
    somebody who doesn't go there (kometzDue). Until then (`s.kometz` is false) no letter is read to him with it, or asked that way,
-   in any game. Call it once his answer has been counted. */
-export const hears = (s, c) => { if(c.length > 1) return false; const { box, seen } = card(s.hist, c); return s.kometz !== false && vowels(s, c) && box >= EAR && box < SOUND && seen % 2 === 1; };
+   in any game. Call it once his answer has been counted.
+
+   And always told before asked. `read` on a letter's card: at which look she read it to him after he had found it. While it is 0 she
+   asks for that letter by its name, whatever else he can do with it. If she hasn't when he gets to SOUND, she does so there and then;
+   and the letters he knew that well before the kometz came she reads to him the next time he finds them, also when finding it doesn't count
+   (on the tank most don't). Cards from before 31 December 2026 have no `read`, and go on as they were. */
+export const hears = (s, c) => { if(c.length > 1) return false; const { box, seen } = card(s.hist, c), { read } = s.hist[c] || {}; return s.kometz !== false && vowels(s, c) && box >= EAR && (box < SOUND ? seen % 2 === 1 : read === 0 || read === seen); };
+const untold = (s, c) => (s.hist[c] || {}).read === 0;
 /* The siddur is where a letter and its nekudah come together: so only for letters he already finds by ear. joins(): those,
-   once there are two of them, or null. While it is null and he has never been there, the path doesn't lead there yet */
+   once there are two of them, or null */
 export const joins = s => { const l = withNekudos(s.set).filter(c => card(s.hist, c).box >= EAR); return l.length > 1 ? l : null; };
+/* But first he learns several letters. The Rebbe wrote to a teacher that a child needn't have all the letters before the nekudos: once he has
+   learned several, he may learn the nekudos for those, and how the two go together (docs/teaching-model.md, 6k). Several, here: his first
+   four have come, and he finds three of them by ear. That is on his second day, or the third. Until then the path doesn't lead to the siddur,
+   and no parcel brings the kometz. Fewer will do if a grown-up has given him fewer. Until 31 December 2026 two were enough, and the kometz
+   came on his very first day */
+export const SEVERAL = 3;
+export const several = s => { const l = joins(s); return !!l && (s.set.length >= START_SET || s.auto === false || !upcoming(s)) && l.length >= Math.min(SEVERAL, withNekudos(s.set).length); };
 /* The letters to put next to it: at most choices() of them in all. Ones that read the same
    with a kometz (tes and tof) are never up together when she asks that way. Before he is ready
    to tell lookalikes apart those keep away, and so do names that sound alike (beis, veis).
@@ -271,6 +284,7 @@ export function answer(s, c, ok, n = Math.min(choices(s, c), s.set.length), tapp
   if(was < KNOWN && a.box >= KNOWN && s.lastDay && (a.days < DAYS_TO_KNOW || !keeps(s.hist, c))) a.box = KNOWN - 1;
   played(s);
   if(!vowels(s, c) && a.box >= SOUND && a.box < APART) a.box = ok ? APART : was >= APART ? a.box - 3 : SOUND - 1;      /* no sounds: that level isn't there, so it is stepped over both ways */
+  if(ok && a.read === 0 && hears(s, c)) a.read = a.seen;      /* and now she reads it to him */
   s.recent = (s.recent || []).concat(ok ? 1 : 0).slice(-LATELY);
   if(s.run && s.run.t >= ENOUGH && s.run.missed.length >= 3) enough(s);
   return a;
@@ -314,7 +328,7 @@ function mistook(s, x){
   if(!vowels(s, x) && a.box >= SOUND && a.box < APART) a.box = SOUND - 1;
 }
 function enough(s){
-  for(const c in s.run.was){ const { last, seen, owed, met } = s.hist[c]; s.hist[c] = { ...s.run.was[c], last, seen, owed, met }; }
+  for(const c in s.run.was){ const { last, seen, owed, met, read } = s.hist[c]; s.hist[c] = { ...s.run.was[c], last, seen, owed, met, read }; }
   s.recent = s.run.recent; s.run = null;
   s.rest = { calm: 0 }; s.tiredOn = s.lastDay;
 }
@@ -547,9 +561,9 @@ export function nekArrival(s, anyDay = false){
   if(s.auto === false || tooMuch(s) || learning(s.hist, s.set).length >= atOnce(s) || tiredToday(s) || s.since < every(s) && !anyDay) return null;
   return nekWaits(s) ? null : next;
 }
-/* The kometz mostly says who it is in the siddur. Somebody who has his first letters, finds two of them by ear and still hasn't been there gets it by
+/* The kometz mostly says who it is in the siddur. Somebody who knows several letters and still hasn't been there the next day gets it by
    parcel, the way the other nekudos come: he may love the tank and nothing else, and he should learn to read too */
-export const kometzDue = s => s.kometz === false && s.sounds !== false && s.since > 0 && !doneToday(s) && !tiredToday(s) && (s.set.length >= START_SET || s.auto === false) && !!joins(s);
+export const kometzDue = s => s.kometz === false && s.sounds !== false && s.since > 0 && !doneToday(s) && !tiredToday(s) && several(s);
 /* What is in the parcel today, if there is one: a letter a grown-up asked for, then a nekudah when it is time for one, or else the next letter */
 export const newcomer = s => { const c = arrival(s); return c && (s.soon || []).includes(c) ? c : nekArrival(s) || (kometzDue(s) ? "kometz" : c); };
 export function joinNek(s, id){
